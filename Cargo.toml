@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.89"
 description = "A fast, single-binary status line for Claude Code that shows every usage limit, spend and session detail"
 license = "MIT"
+repository = "https://github.com/c9rgreen/tachline"
 readme = "README.md"
 keywords = ["claude-code", "statusline", "powerline", "cli", "terminal"]
 categories = ["command-line-utilities"]
@@ -12,7 +13,18 @@ categories = ["command-line-utilities"]
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
 toml = "1.2.0"
 unicode-width = "0.2.3"
 ureq = "3.5.1"
+
+# `cargo binstall tachline` fetches the release archive instead of building.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.tar.gz"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

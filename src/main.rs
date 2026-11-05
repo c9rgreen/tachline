@@ -7,6 +7,7 @@
 
 mod config;
 mod git;
+mod install;
 mod limits;
 mod powerline;
 mod pricing;
@@ -33,13 +34,17 @@ USAGE
       --json               print the cache as JSON
   tachline refresh         fetch limits and rescan transcripts now
   tachline config          check your config and print the defaults
+  tachline install         set Claude Code's statusLine to this binary
+      --powerline          use the powerline style
+      --force              replace a statusLine that isn't tachline's
+      --dry-run            show the change without writing it
+  tachline uninstall       remove tachline's statusLine
   tachline --version
 
 SETUP
-  In ~/.claude/settings.json:
+  `tachline install` writes this to ~/.claude/settings.json:
     \"statusLine\": { \"type\": \"command\",
-                    \"command\": \"/absolute/path/to/tachline --powerline\",
-                    \"padding\": 0 }
+                    \"command\": \"~/.local/bin/tachline --powerline\" }
 
 FILES
   ~/.config/tachline.toml  config ($TACHLINE_CONFIG)
@@ -60,6 +65,8 @@ fn main() {
         Some("usage") => usage_main(&args[1..]),
         Some("refresh") => refresh_main(&args[1..]),
         Some("config") => config_main(),
+        Some("install") => install::install_main(&args[1..]),
+        Some("uninstall") => install::uninstall_main(&args[1..]),
         Some("-h" | "--help" | "help") => {
             print!("{HELP}");
             0

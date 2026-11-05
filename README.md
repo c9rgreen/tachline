@@ -70,19 +70,56 @@ in `tachline usage`.
 ## Install
 
 ```sh
-cargo install --path .
+curl -fsSL https://github.com/c9rgreen/tachline/releases/latest/download/install.sh | sh
 ```
 
-Then point Claude Code at it in `~/.claude/settings.json` with an absolute
-path. Set `padding: 0` so the right side can reach the edge:
+This puts the binary for your machine in `~/.local/bin`, next to `claude`,
+after checking its SHA-256. It then runs `tachline install`, which points
+Claude Code's status line at it. Start a new Claude Code session to see it.
+
+For coloured segments, pass `--powerline` to the script:
+
+```sh
+curl -fsSL https://github.com/c9rgreen/tachline/releases/latest/download/install.sh | sh -s -- --powerline
+```
+
+The script also takes `--force`, `--bin-dir DIR`, `--version X.Y.Z`, and
+`--no-settings` to install the binary without touching your settings.
+
+Builds exist for macOS and Linux, each on arm64 and x86_64. Windows isn't
+supported yet.
+
+### Other ways to install
+
+Each of these installs only the binary. Run `tachline install` afterwards.
+
+| With | Command |
+|---|---|
+| Homebrew | `brew install c9rgreen/tap/tachline` |
+| cargo-binstall | `cargo binstall tachline` |
+| Cargo, from source | `cargo install --locked tachline` |
+
+### What `tachline install` changes
+
+It sets one entry in `~/.claude/settings.json` (under `$CLAUDE_CONFIG_DIR`
+if you set it):
 
 ```json
-"statusLine": {
-  "type": "command",
-  "command": "/Users/you/.cargo/bin/tachline",
-  "padding": 0
-}
+"statusLine": { "type": "command", "command": "~/.local/bin/tachline" }
 ```
+
+- `--powerline` adds the flag to the command.
+- `--dry-run` shows the change without writing it.
+- Every other setting stays as it was, in the same order. A symlinked
+  `settings.json` is written through, not replaced.
+- If you already have a status line that isn't tachline's, it stops and
+  changes nothing. With `--force` it replaces it, and first saves the
+  whole file as `settings.json.before-tachline`.
+- Running it again updates tachline's own entry, such as after a move or
+  with a new flag, and keeps any `padding` or `refreshInterval` you added.
+
+`tachline uninstall` removes the entry. If you replaced a status line, it
+shows what that one was.
 
 The binary needs `git` on `PATH` for the branch field. On macOS it reads the
 OAuth token with `/usr/bin/security`, and the first read may raise a Keychain
@@ -99,6 +136,8 @@ prompt.
 | `tachline usage --raw` | The last raw endpoint response, for when its shape changes |
 | `tachline refresh` | Fetch limits and rescan transcripts now |
 | `tachline config` | Check your config file and print the commented defaults |
+| `tachline install` | Point Claude Code's status line at this binary; see [Install](#what-tachline-install-changes) |
+| `tachline uninstall` | Remove tachline's status line from Claude Code's settings |
 
 ## Fields
 
@@ -140,10 +179,11 @@ to tell apart; with the gap, each edge only has to stand out from the
 background. Set `gap = false` under `[powerline]` for plain arrows. A field marked `!` or `!!` takes the `warning` or `critical`
 colours, so a limit near its cap stands out whatever its usual colour is.
 
-To use it, add the flag to the command in `~/.claude/settings.json`:
+To use it, run `tachline install --powerline`. To set it by hand, add the
+flag to the command in `~/.claude/settings.json`:
 
 ```json
-"command": "/Users/you/.cargo/bin/tachline --powerline"
+"command": "~/.local/bin/tachline --powerline"
 ```
 
 You need a Powerline-patched font or a Nerd Font. The default colours are

@@ -89,16 +89,6 @@ The script also takes `--force`, `--bin-dir DIR`, `--version X.Y.Z`, and
 Builds exist for macOS and Linux, each on arm64 and x86_64. Windows isn't
 supported yet.
 
-### Other ways to install
-
-Each of these installs only the binary. Run `tachline install` afterwards.
-
-| With | Command |
-|---|---|
-| Homebrew | `brew install c9rgreen/tap/tachline` |
-| cargo-binstall | `cargo binstall tachline` |
-| Cargo, from source | `cargo install --locked tachline` |
-
 ### What `tachline install` changes
 
 It sets one entry in `~/.claude/settings.json` (under `$CLAUDE_CONFIG_DIR`

@@ -1,0 +1,18 @@
+[package]
+name = "tachline"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "A fast, single-binary status line for Claude Code that shows every usage limit, spend and session detail"
+license = "MIT"
+readme = "README.md"
+keywords = ["claude-code", "statusline", "powerline", "cli", "terminal"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.0"
+unicode-width = "0.2.3"
+ureq = "3.5.1"

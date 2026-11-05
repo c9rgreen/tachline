@@ -1,0 +1,189 @@
+# tachline configuration.
+#
+# Put overrides in ~/.config/tachline.toml (or the file named by
+# $TACHLINE_CONFIG). Every key is optional: anything you leave out
+# keeps the value shown here. Tables ([priority], [colors], [pricing]...) merge
+# key by key, so overriding one priority, colour or model price leaves the
+# rest alone. `tachline config` prints this file and checks yours.
+
+# Text placed between fields.
+separator = " · "
+
+# Columns held back from $COLUMNS. Claude Code draws the status line in a
+# container a little narrower than the terminal, and some fonts draw ● two
+# cells wide; overshooting silently truncates the right side. Lower it if a
+# gap shows at the right edge, raise it if the right side gets cut off.
+reserve = 4
+
+# Width used only when $COLUMNS is missing or unusable.
+fallback_columns = 100
+
+# Percent at which a usage field is marked "!" (warning) or "!!" (critical).
+# The server's own severity for a limit can raise the mark sooner.
+warn = 80
+critical = 95
+
+# Fields, in display order. The left side hugs the left edge, the right side
+# the right edge. Available fields:
+#
+#   model         model name, plus FAST and the vim mode when not INSERT
+#   directory     cwd, relative to the project root when inside it
+#   git           branch (or short commit) with ● when the tree is dirty
+#   cost          this session's cost, as Claude Code reports it
+#   context       context window used, e.g. "ctx 42%"
+#   effort        reasoning effort, shown only when it is not "high"
+#   output_style  output style, shown only when it is not "default"
+#   lines         lines added and removed this session, e.g. "+120 −8"
+#   duration      session wall-clock time
+#   session       5-hour limit: percent used and time to reset
+#   weekly        7-day limit (all models): percent used and time to reset
+#   weekly_scoped every model-specific weekly cap, e.g. "Fable 85%!"
+#   extra_usage   extra-usage credit spent of the monthly limit
+#   today         today's tokens priced at API list prices (not billed)
+#   week          the last 7 days at API list prices (not billed)
+#   usage_error   why the usage numbers are stale, when they are
+left = ["model", "directory", "git", "cost", "context", "effort", "output_style"]
+right = ["session", "weekly", "weekly_scoped", "today", "week", "extra_usage", "usage_error"]
+
+# When the line is too wide for the terminal, the field with the lowest
+# priority is dropped first (ties drop the rightmost). Fields not listed
+# here get 50.
+[priority]
+model = 100
+session = 95
+weekly = 92
+weekly_scoped = 90
+git = 85
+directory = 80
+usage_error = 65
+today = 60
+cost = 55
+context = 50
+week = 45
+extra_usage = 40
+effort = 30
+output_style = 20
+lines = 15
+duration = 10
+
+[git]
+# Branch names longer than this are cut with "…".
+max_length = 32
+# On a narrow line the branch is cut further, down to this many columns,
+# before the field is dropped.
+min_length = 8
+
+[fetch]
+# Set to false to never call the usage endpoint or scan transcripts; the
+# session and weekly fields then come only from Claude Code's own JSON.
+enabled = true
+# Seconds between polls of https://api.anthropic.com/api/oauth/usage. The
+# endpoint is undocumented and rate-limits aggressively; keep this well
+# above a minute.
+limits_interval = 300
+# Seconds to wait before retrying after an error other than a 429 (a 429
+# waits for Retry-After or limits_interval, whichever is longer).
+min_gap = 60
+# Seconds between incremental transcript scans.
+scan_interval = 60
+# Cached limits older than this many seconds are shown with a "~".
+stale_after = 900
+# Keychain item holding Claude Code's OAuth credentials (macOS).
+keychain_service = "Claude Code-credentials"
+
+# Glyphs for `tachline --powerline`, which draws every field as a
+# coloured segment, as starship's powerline presets do. The glyphs need a
+# Powerline-patched font or any Nerd Font. Other shapes:
+#   rounded  separator "", thin "", right "", right_thin ""
+#   slanted  separator "", thin "", right "", right_thin ""
+[powerline]
+# After each left-side segment; it points right.
+separator = ""
+# Used instead between two neighbours with the same background colour,
+# and only then. A thin divider is drawn in the terminal's background
+# colour, which the test suite holds to 3:1 against the segment on light
+# and dark themes.
+thin = ""
+# Before each right-side segment; it points left.
+right_separator = ""
+right_thin = ""
+# Drawn before the first left segment and after the last right one. Empty
+# means square ends; "" and "" give rounded ends.
+left_cap = ""
+right_cap = ""
+# Between two segments of different colours, open a one-column gap of the
+# terminal's background: the first segment's arrow points into it, and the
+# segment it points at is notched to fit, leaving a background-coloured
+# chevron between them. The notch is an inverse arrow, a whole cell with
+# the arrow cut out, drawn in the colour of the segment it notches. Many themes give their ANSI colours almost the same
+# brightness, so two segments can barely be told apart where they touch;
+# with the gap, each edge only has to stand out from the background. Set
+# to false for plain arrows, one column narrower per boundary.
+gap = true
+# The inverse arrows (Nerd Fonts' powerline extras): "\ue0d7" notches a
+# left-side segment, "\ue0d6" a right-side one.
+notch = "\ue0d7"
+right_notch = "\ue0d6"
+
+# Segment colours for --powerline, keyed by field name. A colour is an
+# ANSI name ("red", "bright_red"), a 256-colour index such as "214",
+# "#rrggbb", or one of the terminal's own two colours: "background" and
+# "foreground", which follow its theme (drawn with reverse video where SGR
+# has no code for them). Each entry you set replaces the default entry for
+# that name; a side you leave out comes from `default`, which also colours
+# every field not listed. `warning` and `critical` replace a field's colours
+# when it is marked "!" or "!!".
+#
+# The defaults hold, on both a light and a dark theme, text at a WCAG
+# contrast of 4.5 or more and thin dividers (drawn in the background
+# colour) at 3 or more; the test suite checks both. Many themes give their
+# ANSI colours almost the same brightness as the theme itself: mid-tones on
+# light themes, pastels on dark ones. Then black and white each vanish into
+# the background on one kind of theme, and so would a divider on them.
+# What passes is blue and magenta with background-coloured text, and a
+# fill in the terminal's foreground colour, the one neutral that is dark on
+# light themes and light on dark ones. Fields alternate between that and
+# blue, and magenta is kept for warnings.
+[colors]
+default = { bg = "foreground", fg = "background" }
+warning = { bg = "magenta", fg = "background" }
+critical = { bg = "magenta", fg = "background" }
+model = { bg = "blue", fg = "background" }
+directory = { bg = "foreground", fg = "background" }
+git = { bg = "blue", fg = "background" }
+cost = { bg = "foreground", fg = "background" }
+context = { bg = "foreground", fg = "background" }
+effort = { bg = "foreground", fg = "background" }
+output_style = { bg = "foreground", fg = "background" }
+lines = { bg = "foreground", fg = "background" }
+duration = { bg = "foreground", fg = "background" }
+session = { bg = "blue", fg = "background" }
+weekly = { bg = "foreground", fg = "background" }
+weekly_scoped = { bg = "blue", fg = "background" }
+today = { bg = "foreground", fg = "background" }
+week = { bg = "foreground", fg = "background" }
+extra_usage = { bg = "blue", fg = "background" }
+usage_error = { bg = "magenta", fg = "background" }
+
+# API list prices in US dollars per million tokens, used to put a notional
+# price on transcript tokens. A model ID is matched by its longest listed
+# prefix, so dated IDs resolve too. cache_read defaults to 0.1 × input;
+# cache writes are 1.25 × input (5-minute TTL) or 2 × input (1-hour TTL).
+# `fast` multiplies everything for fast-mode requests; `long_context`
+# switches to other rates once a request's prompt exceeds `threshold`.
+# Models with no entry are counted in token totals but not priced.
+[pricing]
+"claude-fable-5-1" = { input = 10.0, output = 50.0, cache_read = 0.25 }
+"claude-mythos-5-1" = { input = 10.0, output = 50.0, cache_read = 0.25 }
+"claude-fable-5" = { input = 10.0, output = 50.0 }
+"claude-mythos-5" = { input = 10.0, output = 50.0 }
+"claude-opus-5-5" = { input = 4.0, output = 20.0, cache_read = 0.20, fast = 2.0 }
+"claude-opus-5" = { input = 5.0, output = 25.0, fast = 2.0 }
+"claude-opus-4-8" = { input = 5.0, output = 25.0 }
+"claude-opus-4-7" = { input = 5.0, output = 25.0 }
+"claude-opus-4-6" = { input = 5.0, output = 25.0 }
+"claude-sonnet-5-5" = { input = 2.0, output = 10.0, cache_read = 0.20 }
+"claude-sonnet-5" = { input = 2.0, output = 10.0 }
+"claude-sonnet-4-6" = { input = 3.0, output = 15.0 }
+"claude-haiku-5-5" = { input = 0.10, output = 0.50, long_context = { threshold = 100000, input = 0.50, output = 2.50 } }
+"claude-haiku-4-5" = { input = 1.0, output = 5.0 }

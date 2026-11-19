@@ -106,7 +106,7 @@ pub fn run(cfg: &Config, force: bool, background: bool) -> Result<Outcome, Strin
                     // Keep the old numbers; usage-raw.json shows the new shape.
                     l.error = Some("unknown shape".into());
                     l.error_detail = Some(
-                        "usage response had no recognisable limits; see usage-raw.json".into(),
+                        "usage response had no recognizable limits; see usage-raw.json".into(),
                     );
                     out.fetched = Some(Err(l.error_detail.clone().unwrap_or_default()));
                 } else {

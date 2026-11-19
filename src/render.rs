@@ -1,10 +1,10 @@
 //! The status line itself: modules in, one width-fitted line out.
 //!
-//! The plain style has no colours and no escape sequences: everything
+//! The plain style has no colors and no escape sequences: everything
 //! renders in the terminal's default style, fields divided by the
-//! separator. The powerline style draws each field as a coloured segment.
+//! separator. The powerline style draws each field as a colored segment.
 //! Both carry warnings as text markers (● dirty tree, ! warning,
-//! !! critical, ~ stale), so a mark never depends on colour alone.
+//! !! critical, ~ stale), so a mark never depends on color alone.
 
 use std::path::Path;
 
@@ -38,7 +38,7 @@ pub enum Style {
 }
 
 /// What a module produces: the text, and its mark level (0 none, 1 `!`,
-/// 2 `!!`), which the powerline style turns into a colour.
+/// 2 `!!`), which the powerline style turns into a color.
 struct Item {
     text: String,
     level: u8,
@@ -719,7 +719,7 @@ mod tests {
             ),
             "{plain}"
         );
-        // Fable is marked, so it takes the warning colours.
+        // Fable is marked, so it takes the warning colors.
         assert!(
             s.contains("\x1b[7m\x1b[35m\x1b[49m Fable 85%! \x1b[27m"),
             "{s:?}"
@@ -731,9 +731,9 @@ mod tests {
     /// other (itself included, so thin dividers are drawn), on both sides,
     /// and whole lines. Text must meet WCAG's 4.5:1 for normal text.
     /// Separators are graphics and must meet WCAG's 3:1: a thin divider
-    /// against its segment, and an arrow cell's two colours, so that every
+    /// against its segment, and an arrow cell's two colors, so that every
     /// segment edge shows, against the terminal background, through a
-    /// notched gap, or against a neighbour.
+    /// notched gap, or against a neighbor.
     #[test]
     fn powerline_contrast() {
         use crate::term::{self, PALETTES};

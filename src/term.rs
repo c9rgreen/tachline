@@ -1,9 +1,9 @@
 //! Test-only terminal emulation: apply a line's SGR escapes against a real
-//! palette and report the colour each character is drawn in, so tests can
+//! palette and report the color each character is drawn in, so tests can
 //! measure text contrast the way a reader sees it.
 
-/// A terminal colour theme: default background and foreground, and the 16
-/// ANSI colours, as `0xRRGGBB`.
+/// A terminal color theme: default background and foreground, and the 16
+/// ANSI colors, as `0xRRGGBB`.
 pub struct Palette {
     pub name: &'static str,
     pub bg: u32,
@@ -13,8 +13,8 @@ pub struct Palette {
 
 /// The light and dark themes of Rex, the terminal this was tuned in, taken
 /// from its `themes.json`. These are hard cases: Rex derives the ANSI
-/// colours to sit close to the theme's own brightness, so the light theme's
-/// colours are mid-tones and its "black" is dark brown.
+/// colors to sit close to the theme's own brightness, so the light theme's
+/// colors are mid-tones and its "black" is dark brown.
 pub const PALETTES: &[Palette] = &[
     Palette {
         name: "terracotta-noon (light)",
@@ -67,7 +67,7 @@ impl Palette {
         }
     }
 
-    /// Every printed character with the colours it is drawn in.
+    /// Every printed character with the colors it is drawn in.
     pub fn cells(&self, line: &str) -> Vec<Cell> {
         let (mut fg, mut bg, mut reverse) = (Spec::Default, Spec::Default, false);
         let mut out = Vec::new();
@@ -94,7 +94,7 @@ impl Palette {
                 let extended = |i: usize| match p.get(i + 1) {
                     Some(5) => (Spec::Index(p[i + 2] as u8), 3),
                     Some(2) => (Spec::Rgb((p[i + 2] << 16) | (p[i + 3] << 8) | p[i + 4]), 5),
-                    other => panic!("bad extended colour {other:?}"),
+                    other => panic!("bad extended color {other:?}"),
                 };
                 match p[i] {
                     0 => (fg, bg, reverse) = (Spec::Default, Spec::Default, false),
@@ -124,7 +124,7 @@ impl Palette {
     }
 }
 
-/// WCAG 2 contrast ratio between two colours.
+/// WCAG 2 contrast ratio between two colors.
 pub fn contrast(a: u32, b: u32) -> f64 {
     let lum = |c: u32| {
         let ch = |v: u32| {

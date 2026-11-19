@@ -1,6 +1,6 @@
 //! Powerline drawing, as in starship's powerline presets: every field is a
-//! coloured segment, and arrow glyphs join the segments. The left side
-//! points right and the right side points left. Two neighbours with the same
+//! colored segment, and arrow glyphs join the segments. The left side
+//! points right and the right side points left. Two neighbors with the same
 //! background get the thin glyph instead of the solid one.
 
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ const NAMES: [&str; 8] = [
 ];
 
 impl Color {
-    /// `#rrggbb`, `#rgb`, a 256-colour index (`"214"`), or one of the 16
+    /// `#rrggbb`, `#rgb`, a 256-color index (`"214"`), or one of the 16
     /// ANSI names (`"red"`, `"bright_red"`).
     pub fn parse(s: &str) -> Option<Color> {
         let s = s.trim();
@@ -52,9 +52,9 @@ impl Color {
         Some(Color::Index(i + bright))
     }
 
-    /// The 16 ANSI colours use the basic codes (30–37, 90–97 and their
-    /// backgrounds), which every colour terminal understands and which
-    /// follow the terminal's theme; higher indexes need 256-colour support.
+    /// The 16 ANSI colors use the basic codes (30–37, 90–97 and their
+    /// backgrounds), which every color terminal understands and which
+    /// follow the terminal's theme; higher indexes need 256-color support.
     fn sgr(self, background: bool) -> String {
         let bg = if background { 10 } else { 0 };
         match self {
@@ -74,18 +74,18 @@ impl Color {
     }
 }
 
-/// A segment or text colour: a real colour, or one of the terminal's own
-/// two colours, which follow its theme.
+/// A segment or text color: a real color, or one of the terminal's own
+/// two colors, which follow its theme.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Paint {
     Color(Color),
-    /// The terminal's background colour. As text it is light on light
+    /// The terminal's background color. As text it is light on light
     /// themes and dark on dark ones, which gives it contrast on a theme's
-    /// ANSI colours: those are mid-tones on light themes and pastels on dark
+    /// ANSI colors: those are mid-tones on light themes and pastels on dark
     /// ones.
     Background,
-    /// The terminal's foreground colour: the theme's own text colour, so it
-    /// contrasts with the background on every theme. As a segment colour it
+    /// The terminal's foreground color: the theme's own text color, so it
+    /// contrasts with the background on every theme. As a segment color it
     /// is the one neutral that is dark on light themes and light on dark
     /// ones.
     Foreground,
@@ -121,7 +121,7 @@ impl Paint {
 
 /// `s` drawn in `fg` on `bg`. SGR has codes for the terminal's default
 /// foreground and background only in their own places, so showing the
-/// background colour as text, or the foreground colour as a fill, takes
+/// background color as text, or the foreground color as a fill, takes
 /// reverse video: the two are set the other way round and swapped. Reverse
 /// video is switched off again afterwards.
 fn cell(out: &mut String, fg: Paint, bg: Paint, s: &str) {
@@ -145,7 +145,7 @@ struct Pair {
 }
 
 /// What a segment needs: its text, the module that made it (which picks
-/// its colours), and its mark level (1 is `!`, 2 is `!!`).
+/// its colors), and its mark level (1 is `!`, 2 is `!!`).
 pub struct Segment<'a> {
     pub text: &'a str,
     pub module: &'a str,
@@ -200,8 +200,8 @@ impl Powerline {
         }
     }
 
-    /// A mark recolours the segment, so a warning stands out whatever the
-    /// field's own colour is.
+    /// A mark recolors the segment, so a warning stands out whatever the
+    /// field's own color is.
     fn pair(&self, s: &Segment) -> Pair {
         let key = match s.level {
             2.. => "critical",
@@ -215,8 +215,8 @@ impl Powerline {
             .unwrap_or(self.fallback)
     }
 
-    /// A thin divider between two segments of the same colour, drawn in the
-    /// terminal's background colour so it reads as a cut through the
+    /// A thin divider between two segments of the same color, drawn in the
+    /// terminal's background color so it reads as a cut through the
     /// segment.
     fn divider(out: &mut String, p: Pair, glyph: &str) {
         cell(out, Paint::Background, p.bg, glyph);
@@ -242,7 +242,7 @@ impl Powerline {
                 Some(next) if next.bg == p.bg => Self::divider(&mut out, p, &self.thin),
                 Some(next) if self.gap => {
                     // p's point on the background, then next notched to
-                    // fit: the inverse arrow, in next's colour.
+                    // fit: the inverse arrow, in next's color.
                     cell(&mut out, p.bg, Paint::Background, &self.separator);
                     cell(&mut out, next.bg, Paint::Background, &self.notch);
                 }
@@ -267,7 +267,7 @@ impl Powerline {
                 None => cell(&mut out, p.bg, Paint::Background, &self.right_separator),
                 Some(q) if q.bg == p.bg => Self::divider(&mut out, p, &self.right_thin),
                 Some(q) if self.gap => {
-                    // q notched to fit (the inverse arrow, in q's colour),
+                    // q notched to fit (the inverse arrow, in q's color),
                     // then p's point on the background.
                     cell(&mut out, q.bg, Paint::Background, &self.right_notch);
                     cell(&mut out, p.bg, Paint::Background, &self.right_separator);
@@ -323,7 +323,7 @@ mod tests {
     use crate::config;
 
     #[test]
-    fn colour_formats() {
+    fn color_formats() {
         assert_eq!(Color::parse("#1e1e2e"), Some(Color::Rgb(0x1e, 0x1e, 0x2e)));
         assert_eq!(Color::parse("#fa0"), Some(Color::Rgb(0xff, 0xaa, 0x00)));
         assert_eq!(Color::parse("214"), Some(Color::Index(214)));
@@ -335,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn ansi_colours_use_basic_codes() {
+    fn ansi_colors_use_basic_codes() {
         assert_eq!(Color::Index(3).fg(), "\x1b[33m");
         assert_eq!(Color::Index(3).bg(), "\x1b[43m");
         assert_eq!(Color::Index(8).fg(), "\x1b[90m");
@@ -348,15 +348,15 @@ mod tests {
     fn cells_use_reverse_video_only_when_needed() {
         let blue = Paint::Color(Color::Index(4));
         let cases = [
-            // Background text on a colour.
+            // Background text on a color.
             (Paint::Background, blue, "\x1b[7m\x1b[34m\x1b[49mx\x1b[27m"),
-            // Background text on a foreground-coloured fill.
+            // Background text on a foreground-colored fill.
             (
                 Paint::Background,
                 Paint::Foreground,
                 "\x1b[7m\x1b[39m\x1b[49mx\x1b[27m",
             ),
-            // A colour on a foreground-coloured fill, e.g. an arrow into it.
+            // A color on a foreground-colored fill, e.g. an arrow into it.
             (blue, Paint::Foreground, "\x1b[7m\x1b[39m\x1b[44mx\x1b[27m"),
             // Plain cases need no reverse video.
             (Paint::Foreground, blue, "\x1b[44m\x1b[39mx"),
@@ -373,7 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn dividers_are_cut_in_the_background_colour() {
+    fn dividers_are_cut_in_the_background_color() {
         let pl = Powerline::new(&config::defaults());
         let s = pl.right(&[seg("5h", "session"), seg("5h", "session")]);
         assert!(
@@ -401,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    fn same_colour_neighbours_get_thin_glyph() {
+    fn same_color_neighbors_get_thin_glyph() {
         let pl = Powerline::new(&config::defaults());
         let s = pl.left(&[seg("a", "model"), seg("$1", "cost"), seg("ctx", "context")]);
         // model to cost: a notched gap, an arrow and a notch. cost to
@@ -443,7 +443,7 @@ mod tests {
         let blue = Paint::Color(Color::Index(4));
         let mut want = String::new();
         // Left: blue's point on the background, then the foreground fill
-        // notched to fit: the inverse arrow in its colour.
+        // notched to fit: the inverse arrow in its color.
         cell(&mut want, blue, Paint::Background, "\u{e0b0}");
         cell(&mut want, Paint::Foreground, Paint::Background, "\u{e0d7}");
         let mut cfg = config::defaults();
@@ -455,7 +455,7 @@ mod tests {
         cell(&mut want, Paint::Foreground, Paint::Background, "\u{e0b2}");
         let s = Powerline::new(&cfg).right(&[seg("5h", "session"), seg("7d", "weekly")]);
         assert!(s.contains(&want), "{s:?}");
-        // Without the gap, one arrow in the two segment colours.
+        // Without the gap, one arrow in the two segment colors.
         cfg.powerline.gap = false;
         let s = Powerline::new(&cfg).left(&[seg("a", "model"), seg("b", "directory")]);
         let mut want = String::new();
@@ -467,7 +467,7 @@ mod tests {
     }
 
     #[test]
-    fn mark_recolours() {
+    fn mark_recolors() {
         let cfg = config::defaults();
         let pl = Powerline::new(&cfg);
         let warn = resolve(&cfg.colors["warning"], LAST_RESORT);

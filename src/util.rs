@@ -39,7 +39,7 @@ pub fn config_file() -> PathBuf {
     })
 }
 
-/// Claude Code's own directory, honouring `$CLAUDE_CONFIG_DIR`.
+/// Claude Code's own directory, honoring `$CLAUDE_CONFIG_DIR`.
 pub fn claude_dir() -> PathBuf {
     env_dir("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home().join(".claude"))
 }

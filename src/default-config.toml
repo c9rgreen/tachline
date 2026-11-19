@@ -3,7 +3,7 @@
 # Put overrides in ~/.config/tachline.toml (or the file named by
 # $TACHLINE_CONFIG). Every key is optional: anything you leave out
 # keeps the value shown here. Tables ([priority], [colors], [pricing]...) merge
-# key by key, so overriding one priority, colour or model price leaves the
+# key by key, so overriding one priority, color or model price leaves the
 # rest alone. `tachline config` prints this file and checks yours.
 
 # Text placed between fields.
@@ -92,16 +92,16 @@ stale_after = 900
 keychain_service = "Claude Code-credentials"
 
 # Glyphs for `tachline --powerline`, which draws every field as a
-# coloured segment, as starship's powerline presets do. The glyphs need a
+# colored segment, as starship's powerline presets do. The glyphs need a
 # Powerline-patched font or any Nerd Font. Other shapes:
 #   rounded  separator "", thin "", right "", right_thin ""
 #   slanted  separator "", thin "", right "", right_thin ""
 [powerline]
 # After each left-side segment; it points right.
 separator = ""
-# Used instead between two neighbours with the same background colour,
+# Used instead between two neighbors with the same background color,
 # and only then. A thin divider is drawn in the terminal's background
-# colour, which the test suite holds to 3:1 against the segment on light
+# color, which the test suite holds to 3:1 against the segment on light
 # and dark themes.
 thin = ""
 # Before each right-side segment; it points left.
@@ -111,11 +111,11 @@ right_thin = ""
 # means square ends; "" and "" give rounded ends.
 left_cap = ""
 right_cap = ""
-# Between two segments of different colours, open a one-column gap of the
+# Between two segments of different colors, open a one-column gap of the
 # terminal's background: the first segment's arrow points into it, and the
-# segment it points at is notched to fit, leaving a background-coloured
+# segment it points at is notched to fit, leaving a background-colored
 # chevron between them. The notch is an inverse arrow, a whole cell with
-# the arrow cut out, drawn in the colour of the segment it notches. Many themes give their ANSI colours almost the same
+# the arrow cut out, drawn in the color of the segment it notches. Many themes give their ANSI colors almost the same
 # brightness, so two segments can barely be told apart where they touch;
 # with the gap, each edge only has to stand out from the background. Set
 # to false for plain arrows, one column narrower per boundary.
@@ -125,23 +125,23 @@ gap = true
 notch = "\ue0d7"
 right_notch = "\ue0d6"
 
-# Segment colours for --powerline, keyed by field name. A colour is an
-# ANSI name ("red", "bright_red"), a 256-colour index such as "214",
-# "#rrggbb", or one of the terminal's own two colours: "background" and
+# Segment colors for --powerline, keyed by field name. A color is an
+# ANSI name ("red", "bright_red"), a 256-color index such as "214",
+# "#rrggbb", or one of the terminal's own two colors: "background" and
 # "foreground", which follow its theme (drawn with reverse video where SGR
 # has no code for them). Each entry you set replaces the default entry for
-# that name; a side you leave out comes from `default`, which also colours
-# every field not listed. `warning` and `critical` replace a field's colours
+# that name; a side you leave out comes from `default`, which also colors
+# every field not listed. `warning` and `critical` replace a field's colors
 # when it is marked "!" or "!!".
 #
 # The defaults hold, on both a light and a dark theme, text at a WCAG
 # contrast of 4.5 or more and thin dividers (drawn in the background
-# colour) at 3 or more; the test suite checks both. Many themes give their
-# ANSI colours almost the same brightness as the theme itself: mid-tones on
+# color) at 3 or more; the test suite checks both. Many themes give their
+# ANSI colors almost the same brightness as the theme itself: mid-tones on
 # light themes, pastels on dark ones. Then black and white each vanish into
 # the background on one kind of theme, and so would a divider on them.
-# What passes is blue and magenta with background-coloured text, and a
-# fill in the terminal's foreground colour, the one neutral that is dark on
+# What passes is blue and magenta with background-colored text, and a
+# fill in the terminal's foreground color, the one neutral that is dark on
 # light themes and light on dark ones. Fields alternate between that and
 # blue, and magenta is kept for warnings.
 [colors]

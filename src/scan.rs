@@ -151,7 +151,7 @@ impl ScanState {
     }
 }
 
-/// Fold newly appended transcript bytes into `state` and summarise.
+/// Fold newly appended transcript bytes into `state` and summarize.
 pub fn scan(state: &mut ScanState, pricing: &Pricing, now: i64) -> SpendSummary {
     scan_dir(state, pricing, now, &util::claude_dir().join("projects"))
 }

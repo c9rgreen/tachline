@@ -2,7 +2,7 @@
 //!
 //! The defaults live in `default-config.toml`, which is both the source of
 //! truth and what `tachline config` prints, so the documentation
-//! can never drift from the behaviour.
+//! can never drift from the behavior.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -168,7 +168,7 @@ pub fn lint(cfg: &Config) -> Vec<String> {
             if let Some(c) = c
                 && Paint::parse(c).is_none()
             {
-                out.push(format!("colors.{name}.{side}: {c:?} is not a colour"));
+                out.push(format!("colors.{name}.{side}: {c:?} is not a color"));
             }
         }
         if let (Some(bg), Some(fg)) = (&pair.bg, &pair.fg)
@@ -176,7 +176,7 @@ pub fn lint(cfg: &Config) -> Vec<String> {
             && Paint::parse(bg) == Paint::parse(fg)
         {
             out.push(format!(
-                "colors.{name}: text is the same colour as the segment"
+                "colors.{name}: text is the same color as the segment"
             ));
         }
     }
@@ -217,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn bad_colours_are_flagged() {
+    fn bad_colors_are_flagged() {
         let cfg = merge("[colors]\nmodel = { bg = \"#12345\" }\nmodle = { fg = \"red\" }").unwrap();
         let w = lint(&cfg);
         assert_eq!(w.len(), 2, "{w:?}");

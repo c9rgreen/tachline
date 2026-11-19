@@ -27,7 +27,7 @@ tachline — a status line for Claude Code
 
 USAGE
   tachline                 render from session JSON on stdin
-      --powerline          draw fields as coloured powerline segments
+      --powerline          draw fields as colored powerline segments
   tachline usage           print every cached usage number in full
       --refresh            fetch limits and rescan transcripts first
       --raw                print the last raw usage-endpoint response

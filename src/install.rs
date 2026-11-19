@@ -461,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn recognises_tachline_by_file_name_only() {
+    fn recognizes_tachline_by_file_name_only() {
         let ours = |c: &str| is_ours(&map(json!({"command": c})));
         assert!(ours("tachline"));
         assert!(ours("~/.cargo/bin/tachline --powerline"));

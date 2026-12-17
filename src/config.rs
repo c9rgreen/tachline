@@ -37,7 +37,7 @@ pub const MODULES: &[&str] = &[
 ];
 
 /// `[colors]` names that are not fields.
-const COLOR_ROLES: &[&str] = &["default", "warning", "critical"];
+const COLOR_ROLES: &[&str] = &["default"];
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]

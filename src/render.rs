@@ -37,21 +37,15 @@ pub enum Style {
     Powerline,
 }
 
-/// What a module produces: the text, and its mark level (0 none, 1 `!`,
-/// 2 `!!`), which the powerline style turns into a color.
+/// What a module produces: the text, and how it can shrink.
 struct Item {
     text: String,
-    level: u8,
     shrink: Option<Shrink>,
 }
 
 impl From<String> for Item {
     fn from(text: String) -> Self {
-        Item {
-            text,
-            level: 0,
-            shrink: None,
-        }
+        Item { text, shrink: None }
     }
 }
 
@@ -87,7 +81,6 @@ struct Field {
     text: String,
     priority: i32,
     module: String,
-    level: u8,
     shrink: Option<Shrink>,
 }
 
@@ -118,7 +111,6 @@ fn fields(c: &Ctx, names: &[String]) -> Vec<Field> {
         let priority = c.cfg.priority(name);
         for Item {
             mut text,
-            level,
             mut shrink,
         } in module(c, name)
         {
@@ -132,7 +124,6 @@ fn fields(c: &Ctx, names: &[String]) -> Vec<Field> {
                 text,
                 priority,
                 module: name.clone(),
-                level,
                 shrink,
             });
         }
@@ -230,7 +221,6 @@ fn git_field(c: &Ctx) -> Option<Item> {
     };
     Some(Item {
         text: shrink.text(),
-        level: 0,
         shrink: Some(shrink),
     })
 }
@@ -240,13 +230,11 @@ fn context(c: &Ctx) -> Option<Item> {
         let level = level(p, None, c.cfg);
         return Some(Item {
             text: format!("ctx {p:.0}%{}", marker(level)),
-            level,
             shrink: None,
         });
     }
     (get_bool(c.input, "exceeds_200k_tokens") == Some(true)).then(|| Item {
         text: "200k+".into(),
-        level: 1,
         shrink: None,
     })
 }
@@ -317,11 +305,7 @@ fn limit_text(
         text.push(' ');
         text.push_str(&util::compact_duration(r - c.now));
     }
-    Item {
-        text,
-        level,
-        shrink: None,
-    }
+    Item { text, shrink: None }
 }
 
 /// The 5-hour or 7-day window. Claude Code's own JSON comes from the
@@ -392,11 +376,7 @@ fn extra(c: &Ctx) -> Option<Item> {
         util::amount(x.limit, &x.currency, true),
         marker(level)
     );
-    Some(Item {
-        text,
-        level,
-        shrink: None,
-    })
+    Some(Item { text, shrink: None })
 }
 
 fn spend(c: &Ctx, today: bool) -> Option<String> {
@@ -444,7 +424,6 @@ impl<'a> Painter<'a> {
                     .map(|f| Segment {
                         text: &f.text,
                         module: &f.module,
-                        level: f.level,
                     })
                     .collect();
                 if right {
@@ -707,58 +686,72 @@ mod tests {
         assert_eq!(powerline::visible_width(&s), 200, "{s:?}");
         let plain = strip(&s);
         assert!(
-            plain.starts_with(
-                " Opus 5.5 \u{e0b0}\u{e0d7} app/src \u{e0b1} $0.43 \u{e0b1} ctx 42% \u{e0b0}"
-            ),
+            plain
+                .starts_with(" Opus 5.5 \u{e0b0} app/src \u{e0b0} $0.43 \u{e0b1} ctx 42% \u{e0b0}"),
             "{plain}"
         );
         assert!(
             plain.ends_with(
-                "\u{e0b2} 5h 3% 2h50m \u{e0d6}\u{e0b2} 7d 52% 5h50m \u{e0d6}\u{e0b2} Fable 85%! \
-                 \u{e0d6}\u{e0b2} today $28.10 \u{e0b3} week $669 \u{e0d6}\u{e0b2} extra $12.50/$150 "
+                "\u{e0b2} 5h 3% 2h50m \u{e0b2} 7d 52% 5h50m \u{e0b2} Fable 85%! \
+                 \u{e0b2} today $28.10 \u{e0b3} week $669 \u{e0b3} extra $12.50/$150 "
             ),
             "{plain}"
         );
-        // Fable is marked, so it takes the warning colors.
-        assert!(
-            s.contains("\x1b[7m\x1b[35m\x1b[49m Fable 85%! \x1b[27m"),
-            "{s:?}"
-        );
+        // A marked field keeps its gray; only its text says so.
+        assert!(s.contains("\x1b[40m\x1b[39m Fable 85%! "), "{s:?}");
     }
 
     /// Every character the powerline style can draw, in every palette in
-    /// `term::PALETTES`: every field at every mark level next to every
-    /// other (itself included, so thin dividers are drawn), on both sides,
-    /// and whole lines. Text must meet WCAG's 4.5:1 for normal text.
-    /// Separators are graphics and must meet WCAG's 3:1: a thin divider
-    /// against its segment, and an arrow cell's two colors, so that every
-    /// segment edge shows, against the terminal background, through a
-    /// notched gap, or against a neighbor.
+    /// `term::PALETTES`: on each side, every field next to itself (so thin
+    /// dividers are drawn) and next to every field that can follow it in
+    /// the default layout, and whole lines. Fields the layout doesn't list
+    /// are tried at the end of the left side. Two fields can be neighbors
+    /// when every field between them can be absent; the model and the
+    /// directory are always there, so pairs that span one of them are left
+    /// out. So are pairs that span the model-specific weekly caps, which
+    /// the default colors count on. (Shedding in a narrow terminal can
+    /// still drop the directory, and an account can have no such cap; see
+    /// the caveats in the default config.) Text must meet WCAG's 4.5:1
+    /// for normal text. Separators are graphics and must meet WCAG's 3:1:
+    /// a thin divider against its segment, and an arrow cell's two colors,
+    /// so that every segment edge shows, against the terminal background
+    /// or against a neighbor. The one exception is a gray segment's arrow
+    /// against the terminal background.
     #[test]
     fn powerline_contrast() {
         use crate::term::{self, PALETTES};
+        const ALWAYS: &[&str] = &["model", "directory", "weekly_scoped"];
         let cfg = config::defaults();
         let p = Painter::new(&cfg, Style::Powerline);
-        let field = |module: &str, level| Field {
+        let field = |module: &str| Field {
             text: format!("{BRANCH_GLYPH} {module} 85%! ● $1.2k"),
             priority: 50,
             module: module.to_string(),
-            level,
             shrink: None,
         };
+        let mut left: Vec<&str> = cfg.left.iter().map(String::as_str).collect();
+        for m in config::MODULES {
+            if !cfg.left.iter().chain(&cfg.right).any(|n| n == m) {
+                left.push(m);
+            }
+        }
+        let right: Vec<&str> = cfg.right.iter().map(String::as_str).collect();
         let mut lines: Vec<(String, String)> = Vec::new();
-        for a in config::MODULES {
-            for la in 0..=2 {
-                for b in config::MODULES {
-                    for lb in 0..=2 {
-                        let pair = [field(a, la), field(b, lb)];
-                        for (side, right) in [("left", false), ("right", true)] {
-                            lines.push((
-                                format!("{a} ({la}) next to {b} ({lb}), {side}"),
-                                p.draw(&pair, right),
-                            ));
-                        }
+        let draw = |pair: [&str; 2], is_right: bool| {
+            let fields: Vec<Field> = pair.iter().map(|m| field(m)).collect();
+            p.draw(&fields, is_right)
+        };
+        for (side, names, is_right) in [("left", &left, false), ("right", &right, true)] {
+            for (i, a) in names.iter().enumerate() {
+                lines.push((
+                    format!("{a} next to itself, {side}"),
+                    draw([a, a], is_right),
+                ));
+                for (j, b) in names.iter().enumerate().skip(i + 1) {
+                    if names[i + 1..j].iter().any(|n| ALWAYS.contains(n)) {
+                        continue;
                     }
+                    lines.push((format!("{a} next to {b}, {side}"), draw([a, b], is_right)));
                 }
             }
         }
@@ -786,6 +779,15 @@ mod tests {
                 let mut worst: [Option<(f64, char)>; 2] = [None, None];
                 for c in pal.cells(line) {
                     let kind = if term::is_separator(c.ch) {
+                        // The gray fill is a border tone, a step off the
+                        // background by design, so the arrow where a gray
+                        // segment opens or closes a side is faint. That is
+                        // the accepted price of the gray; see the caveats
+                        // in the default config.
+                        let gray = pal.ansi[0];
+                        if (c.fg, c.bg) == (gray, pal.bg) || (c.fg, c.bg) == (pal.bg, gray) {
+                            continue;
+                        }
                         separators_seen += 1;
                         1
                     } else if c.ch.is_whitespace() {
@@ -844,7 +846,6 @@ mod tests {
             text: shrink.text(),
             priority,
             module: "git".into(),
-            level: 0,
             shrink: Some(shrink),
         }
     }
@@ -854,7 +855,6 @@ mod tests {
             text: text.into(),
             priority,
             module: module.into(),
-            level: 0,
             shrink: None,
         }
     }

@@ -144,12 +144,11 @@ struct Pair {
     fg: Paint,
 }
 
-/// What a segment needs: its text, the module that made it (which picks
-/// its colors), and its mark level (1 is `!`, 2 is `!!`).
+/// What a segment needs: its text and the module that made it, which
+/// picks its colors.
 pub struct Segment<'a> {
     pub text: &'a str,
     pub module: &'a str,
-    pub level: u8,
 }
 
 pub struct Powerline {
@@ -200,26 +199,14 @@ impl Powerline {
         }
     }
 
-    /// A mark recolors the segment, so a warning stands out whatever the
-    /// field's own color is.
     fn pair(&self, s: &Segment) -> Pair {
-        let key = match s.level {
-            2.. => "critical",
-            1 => "warning",
-            _ => s.module,
-        };
-        self.colors
-            .get(key)
-            .or_else(|| self.colors.get(s.module))
-            .copied()
-            .unwrap_or(self.fallback)
+        self.colors.get(s.module).copied().unwrap_or(self.fallback)
     }
 
-    /// A thin divider between two segments of the same color, drawn in the
-    /// terminal's background color so it reads as a cut through the
-    /// segment.
+    /// A thin divider between two segments of the same color, drawn in
+    /// their text color, which is the one color known to show on the fill.
     fn divider(out: &mut String, p: Pair, glyph: &str) {
-        cell(out, Paint::Background, p.bg, glyph);
+        cell(out, p.fg, p.bg, glyph);
     }
 
     fn body(out: &mut String, p: Pair, text: &str) {
@@ -373,8 +360,8 @@ mod tests {
     }
 
     #[test]
-    fn dividers_are_cut_in_the_background_color() {
-        let pl = Powerline::new(&config::defaults());
+    fn dividers_on_knockout_fills_use_reverse_video() {
+        let pl = Powerline::new(&mixed());
         let s = pl.right(&[seg("5h", "session"), seg("5h", "session")]);
         assert!(
             s.contains("\x1b[7m\x1b[34m\x1b[49m\u{e0b3}\x1b[27m"),
@@ -393,16 +380,51 @@ mod tests {
     }
 
     fn seg<'a>(text: &'a str, module: &'a str) -> Segment<'a> {
-        Segment {
-            text,
-            module,
-            level: 0,
+        Segment { text, module }
+    }
+
+    /// One neutral fill, with `model` and `session` in blue so that
+    /// segments of two colors meet, and the notched gap on.
+    fn mixed() -> config::Config {
+        let pair = |bg: &str| config::ColorPair {
+            bg: Some(bg.into()),
+            fg: Some("background".into()),
+        };
+        let mut cfg = config::defaults();
+        cfg.powerline.gap = true;
+        cfg.colors.clear();
+        cfg.colors.insert("default".into(), pair("foreground"));
+        cfg.colors.insert("model".into(), pair("blue"));
+        cfg.colors.insert("session".into(), pair("blue"));
+        cfg
+    }
+
+    #[test]
+    fn defaults_leave_no_gaps() {
+        let pl = Powerline::new(&config::defaults());
+        let segs: Vec<Segment> = config::MODULES.iter().map(|m| seg("x", m)).collect();
+        for s in [pl.left(&segs), pl.right(&segs)] {
+            assert_eq!(s.matches(['\u{e0d6}', '\u{e0d7}']).count(), 0, "{s:?}");
         }
     }
 
     #[test]
+    fn dividers_take_the_text_color() {
+        let mut cfg = config::defaults();
+        cfg.colors.insert(
+            "cost".into(),
+            config::ColorPair {
+                bg: Some("black".into()),
+                fg: Some("foreground".into()),
+            },
+        );
+        let s = Powerline::new(&cfg).left(&[seg("a", "cost"), seg("b", "cost")]);
+        assert!(s.contains("\x1b[40m\x1b[39m\u{e0b1}"), "{s:?}");
+    }
+
+    #[test]
     fn same_color_neighbors_get_thin_glyph() {
-        let pl = Powerline::new(&config::defaults());
+        let pl = Powerline::new(&mixed());
         let s = pl.left(&[seg("a", "model"), seg("$1", "cost"), seg("ctx", "context")]);
         // model to cost: a notched gap, an arrow and a notch. cost to
         // context: thin.
@@ -415,7 +437,7 @@ mod tests {
 
     #[test]
     fn only_identical_backgrounds_get_thin_glyph() {
-        let pl = Powerline::new(&config::defaults());
+        let pl = Powerline::new(&mixed());
         // blue to foreground: a notched gap. foreground to foreground: thin.
         let r = pl.right(&[
             seg("5h", "session"),
@@ -426,7 +448,7 @@ mod tests {
         assert_eq!(r.matches('\u{e0d6}').count(), 1, "{r:?}");
         assert_eq!(r.matches('\u{e0b3}').count(), 1, "{r:?}");
         // magenta next to blue looks alike on many themes, but still solid.
-        let mut cfg = config::defaults();
+        let mut cfg = mixed();
         cfg.colors.insert(
             "weekly".into(),
             config::ColorPair {
@@ -446,7 +468,7 @@ mod tests {
         // notched to fit: the inverse arrow in its color.
         cell(&mut want, blue, Paint::Background, "\u{e0b0}");
         cell(&mut want, Paint::Foreground, Paint::Background, "\u{e0d7}");
-        let mut cfg = config::defaults();
+        let mut cfg = mixed();
         let s = Powerline::new(&cfg).left(&[seg("a", "model"), seg("b", "directory")]);
         assert!(s.contains(&want), "{s:?}");
         // Right, mirrored.
@@ -464,23 +486,5 @@ mod tests {
             s.contains(&want) && s.matches('\u{e0b0}').count() == 2,
             "{s:?}"
         );
-    }
-
-    #[test]
-    fn mark_recolors() {
-        let cfg = config::defaults();
-        let pl = Powerline::new(&cfg);
-        let warn = resolve(&cfg.colors["warning"], LAST_RESORT);
-        let s = pl.right(&[Segment {
-            text: "Fable 85%!",
-            module: "weekly_scoped",
-            level: 1,
-        }]);
-        let mut body = String::new();
-        Powerline::body(&mut body, warn, "Fable 85%!");
-        assert!(s.contains(&body), "{s:?}");
-        let mut arrow = String::new();
-        cell(&mut arrow, warn.bg, Paint::Background, "\u{e0b2}");
-        assert!(s.starts_with(&arrow), "{s:?}");
     }
 }

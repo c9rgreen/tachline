@@ -11,27 +11,26 @@ pub struct Palette {
     pub ansi: [u32; 16],
 }
 
-/// The light and dark themes of Rex, the terminal this was tuned in, taken
-/// from its `themes.json`. These are hard cases: Rex derives the ANSI
-/// colors to sit close to the theme's own brightness, so the light theme's
-/// colors are mid-tones and its "black" is dark brown.
+/// The Cyclotron light and dark themes, which the default colors are
+/// tuned for. Their ANSI black is a border tone a step off the background,
+/// and their bright red is orange.
 pub const PALETTES: &[Palette] = &[
     Palette {
-        name: "terracotta-noon (light)",
-        bg: 0xf9efe6,
-        fg: 0x4a382c,
+        name: "cyclotron (light)",
+        bg: 0xf2f0e8,
+        fg: 0x2a2920,
         ansi: [
-            0x4a382c, 0xbd4a2d, 0x5f8a3a, 0xa97a16, 0x47709f, 0x9d5680, 0x3e8570, 0xead9c8,
-            0x857262, 0xd55c3c, 0x72a248, 0xc18f22, 0x5985b5, 0xb36b95, 0x4d9d86, 0xfefaf5,
+            0xd4d1c7, 0xb83a2e, 0x3a7a4a, 0x8a7520, 0x3a6a90, 0x6a558a, 0x188580, 0x2a2920,
+            0x4a4538, 0xb84820, 0x3a7a4a, 0x8a7520, 0x3a6a90, 0xa85878, 0x188580, 0x2a2920,
         ],
     },
     Palette {
-        name: "sonoran-dusk (dark)",
-        bg: 0x171412,
-        fg: 0xddd0bf,
+        name: "cyclotron (dark)",
+        bg: 0x1a1813,
+        fg: 0xcfcec3,
         ansi: [
-            0x26201c, 0xd96e56, 0xa0b06a, 0xe0a45c, 0x8598b0, 0xbd8aa2, 0x92b39c, 0xc2b4a3,
-            0x6e6355, 0xe88a72, 0xb8c786, 0xefbc7c, 0xa0b2c8, 0xd1a5b8, 0xaccab4, 0xf2e9dc,
+            0x323028, 0xfe7a6a, 0x77b884, 0xc8b362, 0x75a6cf, 0xa690c9, 0x64c3bd, 0xcfcec3,
+            0xc4beaf, 0xfd8760, 0x77b884, 0xc8b362, 0x75a6cf, 0xeb94b5, 0x64c3bd, 0xcfcec3,
         ],
     },
 ];

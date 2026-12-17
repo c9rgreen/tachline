@@ -156,18 +156,32 @@ The mark on a limit is the higher of two signals: the server's own
 
 ## Powerline
 
-`tachline --powerline` draws every field as a colored segment
-joined by arrow glyphs, like starship's powerline presets. The left side
-points right and the right side points left. Two neighbors with exactly the
-same background, such as `today` and `week`, get a thin divider instead of a
-solid arrow, drawn in the terminal's background color. Any other two are
-split by a notched gap: the first segment's arrow points into a column of
-terminal background, and the next segment is notched to fit, so a
-background-colored chevron runs between them. Many themes give their ANSI
-colors almost the same brightness, so two segments that touch can be hard
-to tell apart; with the gap, each edge only has to stand out from the
-background. Set `gap = false` under `[powerline]` for plain arrows. A field marked `!` or `!!` takes the `warning` or `critical`
-colors, so a limit near its cap stands out whatever its usual color is.
+`tachline --powerline` draws every field as a colored segment joined by
+arrow glyphs, like starship's powerline presets. The left side points right
+and the right side points left. Segments meet wedge to wedge, with no gaps:
+an arrow in one segment's color on the next one's. Two neighbors with the
+same background, such as `today` and `week`, get a thin divider instead,
+drawn in their text color. Colors don't change with state: a field near its
+limit says so with its `!` or `!!` mark.
+
+The defaults use four fills:
+
+| Fill | Fields | Colors |
+|---|---|---|
+| orange | `model` | `bright_red` with background-colored text |
+| gray | `directory`, `session`, `weekly_scoped` | ANSI `black` with ordinary text |
+| full | the rest of the left side, `weekly` | the terminal's foreground color with background-colored text |
+| magenta | the rest of the right side | `magenta` with background-colored text |
+
+They are tuned for the Cyclotron themes, which put orange in the
+bright-red slot and make ANSI black a border tone a step off the
+background. On a theme whose black is a true black, the gray segments are
+unreadable in light mode; give those fields another color there.
+
+To split neighbors with a notched gap instead, set `gap = true` under
+`[powerline]`: the first segment's arrow points into a column of terminal
+background, and the next segment is notched to fit. Use it if you pick
+colors that are hard to tell apart where they touch.
 
 To use it, run `tachline install --powerline`. To set it by hand, add the
 flag to the command in `~/.claude/settings.json`:
@@ -177,40 +191,38 @@ flag to the command in `~/.claude/settings.json`:
 ```
 
 You need a Powerline-patched font or a Nerd Font. The default colors are
-the 16 ANSI colors, so they follow your terminal's color theme and need no
-256-color or 24-bit support.
+ANSI colors and the terminal's own foreground and background, so they
+follow your terminal's color theme and need no 256-color or 24-bit support.
 
 ### Contrast
 
-Every default pair keeps text at a WCAG contrast of 4.5:1 or more on both a
-light and a dark theme, and every separator at 3:1, WCAG's bar for
-graphics: thin dividers against their segment, and each arrow's edge
-against the background or the gap. A test checks both. It renders every
-field at every mark level next to every other, on both sides, and whole
-lines. It applies the escape codes against real palettes, with reverse
-video, and measures each character as drawn.
-Add a palette to `src/term.rs` to hold the defaults to another theme.
+On both Cyclotron themes, the default colors keep text at a WCAG contrast
+of 4.5:1 or more and every separator at 3:1, WCAG's bar for graphics: thin
+dividers against their segment, and each arrow against the fill or the
+background behind it, except a gray segment's arrow against the background
+(see below). A test checks both. It renders every field next to
+itself and next to every field that can follow it in the default layout,
+and whole lines. It applies the escape codes against the real palettes,
+with reverse video, and measures each character as drawn. Add a palette to
+`src/term.rs` to hold the defaults to another theme.
 
-That bar leaves few choices. Many themes give their ANSI colors about the
-same brightness as the theme: mid-tones on light themes, pastels on dark
-ones. Then black text fails on light themes and white text on dark ones,
-and black and white segments each vanish into the background on one kind
-of theme, taking their dividers with them. What passes on both:
+Wedge to wedge, two fills that touch must differ in brightness. Orange,
+full and magenta sit at about one brightness and gray at the other end, so
+the gray directory sits between the orange model and the full fill, and
+the limits on the right run gray, full, gray before the magenta. Two cases
+fall short:
 
-- blue and magenta with text in the terminal's background color
-  (`fg = "background"`), which is light on a light theme and dark on a dark
-  one
-- a fill in the terminal's foreground color (`bg = "foreground"`) with
-  background-colored text: the theme's own text and background colors,
-  swapped. It is the one neutral that is dark on light themes and light on
-  dark ones.
+- Gray is faint against the background, so a gray segment at the open end
+  of a side has a faint edge: the arrow that opens the right side before
+  the first limit, and the directory's closing arrow when it is last on the
+  left (fields are shed in a narrow terminal).
+- Two fills of one brightness meet with no visible edge when the gray
+  between them is missing: orange and full when a narrow terminal drops the
+  directory before the branch, and the weekly limit's full fill and magenta
+  when no model-specific weekly cap is shown.
 
-Bright black comes closest among the ANSI neutrals but misses (4.4:1 for
-text on a light theme); red misses narrowly too, and cyan, green and yellow
-miss on light themes. So fields alternate between the foreground color and
-blue, and magenta is kept for warnings and critical limits, which differ by
-their `!` or `!!` mark. Both terminal colors are drawn with reverse video
-where SGR has no code for them.
+Both terminal colors are drawn with reverse video where SGR has no code
+for them.
 
 ### Changing colors
 

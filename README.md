@@ -19,8 +19,10 @@ Session information sits on the left and every usage number sits on the right:
 - today's and the last week's token spend at API list prices
 
 By default there are no colors and no escape sequences. `--powerline`
-draws colored segments instead (see [Powerline](#powerline)). In both
-styles, warnings are text markers: `●` means the tree is dirty, `!` is a
+draws colored segments instead (see [Powerline](#powerline)), and `--pill`
+draws each field as a rounded pill in the same colors, and `--capsule`
+joins those pills into one per side (see [Pill](#pill)).
+In every style, warnings are text markers: `●` means the tree is dirty, `!` is a
 warning, `!!` is critical, and `~` means a number is stale.
 
 ## Why a separate fetcher
@@ -77,7 +79,8 @@ This puts the binary for your machine in `~/.local/bin`, next to `claude`,
 after checking its SHA-256. It then runs `tachline install`, which points
 Claude Code's status line at it. Start a new Claude Code session to see it.
 
-For colored segments, pass `--powerline` to the script:
+For colored segments, pass `--powerline` (or `--pill` or `--capsule`) to
+the script:
 
 ```sh
 curl -fsSL https://github.com/c9rgreen/tachline/releases/latest/download/install.sh | sh -s -- --powerline
@@ -98,7 +101,7 @@ if you set it):
 "statusLine": { "type": "command", "command": "~/.local/bin/tachline" }
 ```
 
-- `--powerline` adds the flag to the command.
+- `--powerline`, `--pill` or `--capsule` adds that flag to the command.
 - `--dry-run` shows the change without writing it.
 - Every other setting stays as it was, in the same order. A symlinked
   `settings.json` is written through, not replaced.
@@ -121,11 +124,14 @@ prompt.
 |---|---|
 | `tachline` | Render from session JSON on stdin (what Claude Code runs) |
 | `tachline --powerline` | The same, drawn as colored powerline segments |
+| `tachline --pill` | The same, drawn as colored rounded pills |
+| `tachline --capsule` | The same, with the pills joined into one per side |
 | `tachline usage` | Every cached number in full: all limits, extra usage, per-model spend |
 | `tachline usage --refresh` | The same, after fetching and rescanning now |
 | `tachline usage --raw` | The last raw endpoint response, for when its shape changes |
 | `tachline refresh` | Fetch limits and rescan transcripts now |
 | `tachline config` | Check your config file and print the commented defaults |
+| `tachline explore` | Try the options in a terminal UI; see [Exploring the options](#exploring-the-options) |
 | `tachline install` | Point Claude Code's status line at this binary; see [Install](#what-tachline-install-changes) |
 | `tachline uninstall` | Remove tachline's status line from Claude Code's settings |
 
@@ -161,7 +167,10 @@ arrow glyphs, like starship's powerline presets. The left side points right
 and the right side points left. Segments meet wedge to wedge, with no gaps:
 an arrow in one segment's color on the next one's. Two neighbors with the
 same background, such as `today` and `week`, get a thin divider instead,
-drawn in their text color. Colors don't change with state: a field near its
+drawn in their text color. The line's two outer edges are notched: the
+first and last segments start and end with an inverse arrow, so they read
+as chevrons too. Set `left_cap` and `right_cap` under `[powerline]` to
+`""` for square ends. Colors don't change with state: a field near its
 limit says so with its `!` or `!!` mark.
 
 The defaults use four fills:
@@ -193,6 +202,24 @@ flag to the command in `~/.claude/settings.json`:
 You need a Powerline-patched font or a Nerd Font. The default colors are
 ANSI colors and the terminal's own foreground and background, so they
 follow your terminal's color theme and need no 256-color or 24-bit support.
+
+## Pill
+
+`tachline --pill` draws every field as its own rounded pill, in the
+`[colors]` the powerline style uses, with a column of the terminal's
+background between pills. Both sides look the same; there are no arrows
+or dividers. Set `[pill]` to change the end caps or the spacing.
+
+To use it, run `tachline install --pill`. It needs the same fonts as the
+powerline style. Each pill takes five more columns than the plain field,
+so in a narrow terminal it sheds fields sooner than `--powerline`.
+
+`tachline --capsule` joins the pills: each side is one capsule with rounded
+outer ends, and its segments meet at rounded joints that bulge the way the
+powerline arrows point, right on the left side and left on the right side.
+Two neighbors with the same background have no divider, just a blank
+column of their fill. It takes the same width as `--powerline`. The joints
+come from the same `[pill]` caps. Run `tachline install --capsule` to use it.
 
 ### Contrast
 
@@ -274,6 +301,32 @@ git = 99          # keep the branch over everything but the model
 `tachline config` prints the full commented defaults. It also
 reports a broken file and flags unknown field names. A broken file never
 breaks the line: the line falls back to the defaults.
+
+### Exploring the options
+
+`tachline explore` is a terminal UI for trying the options before you
+write any of them down. Its screen is a stand-in for Claude Code: a
+transcript, a prompt box, and under it the status line, drawn where Claude
+Code draws it and in the colors Claude Code gives it. A panel lists the
+style, every glyph and color, each field's side, order and priority, and
+the thresholds. Change one and the line changes with it.
+
+The line is fitted to the width you choose and filled with your cached
+usage or with made-up numbers, such as a session with its limits nearly
+spent. It can be drawn in your terminal's own colors or in a light or a
+dark theme's.
+
+What you change is shown as TOML and printed when you quit, ready for
+your config file. The explorer starts from that file but never writes it.
+
+The explorer is left out of the default build and the release archives, so
+that the status line binary stays small. Build it in:
+
+```sh
+cargo install --git https://github.com/c9rgreen/tachline --features explore
+```
+
+In a checkout, `just explore` runs it.
 
 ## Files
 

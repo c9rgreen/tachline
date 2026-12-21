@@ -105,10 +105,12 @@ thin = ""
 # Before each right-side segment; it points left.
 right_separator = ""
 right_thin = ""
-# Drawn before the first left segment and after the last right one. Empty
-# means square ends; "" and "" give rounded ends.
-left_cap = ""
-right_cap = ""
+# Drawn before the first left segment and after the last right one, in its
+# color. The defaults are the inverse arrows (see `notch` below), which
+# notch the line's two outer edges.
+# Empty means square ends; "" and "" give rounded ends.
+left_cap = "\ue0d7"
+right_cap = "\ue0d6"
 # Between two segments of different colors, true opens a one-column gap
 # of the terminal's background: the first segment's arrow points into it,
 # and the segment it points at is notched to fit, leaving a
@@ -120,11 +122,31 @@ right_cap = ""
 # colors that are hard to tell apart where they touch.
 gap = false
 # The inverse arrows (Nerd Fonts' powerline extras): "\ue0d7" notches a
-# left-side segment, "\ue0d6" a right-side one.
+# left-side segment, "\ue0d6" a right-side one. These two are drawn as a
+# filled cell with the plain arrow cut out of it rather than as the font's
+# glyphs, which stand a little taller than the fill beside them. Any other
+# glyph, here or as a cap, is drawn as it is.
 notch = "\ue0d7"
 right_notch = "\ue0d6"
 
-# Segment colors for --powerline, keyed by field name. A color is an
+# Glyphs for `tachline --pill`, which draws every field as its own
+# rounded pill in the [colors] below, with the terminal's background
+# between pills. Same font needs as --powerline. Set both caps to "" for
+# square pills.
+[pill]
+# Before and after each pill, drawn in its fill color.
+left_cap = "\ue0b6"
+right_cap = "\ue0b4"
+# Between two pills, in the terminal's own colors.
+spacing = " "
+# `tachline --capsule` joins the pills: each side becomes one capsule,
+# capped with left_cap and right_cap at its outer ends. Inside it, segments
+# meet at rounded joints, right_cap in the earlier segment's color on the
+# left side and left_cap in the later one's on the right side, so each side
+# bulges the way the powerline arrows point. Two neighbors with the same
+# background have no divider, just a blank column of their fill.
+
+# Segment colors for --powerline, --pill and --capsule, keyed by field name. A color is an
 # ANSI name ("red", "bright_red"), a 256-color index such as "214",
 # "#rrggbb", or one of the terminal's own two colors: "background" and
 # "foreground", which follow its theme (drawn with reverse video where SGR

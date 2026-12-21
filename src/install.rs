@@ -19,12 +19,18 @@ use crate::util;
 const BIN: &str = "tachline";
 
 pub fn install_main(args: &[String]) -> i32 {
-    let mut powerline = false;
+    let mut style: Option<&str> = None;
     let mut force = false;
     let mut dry_run = false;
     for a in args {
         match a.as_str() {
-            "--powerline" => powerline = true,
+            flag @ ("--powerline" | "--pill" | "--capsule") => {
+                if style.is_some_and(|s| s != flag) {
+                    eprintln!("install: pick one of --powerline, --pill and --capsule");
+                    return 2;
+                }
+                style = Some(flag);
+            }
             "--force" => force = true,
             "--dry-run" => dry_run = true,
             other => {
@@ -38,8 +44,9 @@ pub fn install_main(args: &[String]) -> i32 {
         return 1;
     };
     let mut command = shell_word(&tilde(&exe));
-    if powerline {
-        command.push_str(" --powerline");
+    if let Some(flag) = style {
+        command.push(' ');
+        command.push_str(flag);
     }
 
     let path = settings_path();

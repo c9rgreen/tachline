@@ -65,7 +65,8 @@ class Tachline < Formula
     <<~EOS
       To make tachline Claude Code's status line, run:
         tachline install
-      Add --powerline for colored segments.
+      Add --powerline for colored segments, --pill for rounded pills,
+      or --capsule for pills joined into one per side.
     EOS
   end
 

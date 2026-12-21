@@ -9,6 +9,8 @@
 #
 # Options, passed after `sh -s --`:
 #   --powerline        use the powerline style
+#   --pill             use the pill style
+#   --capsule          use the capsule (joined pill) style
 #   --force            replace a statusLine that isn't tachline's
 #   --bin-dir DIR      install somewhere other than ~/.local/bin
 #   --version X.Y.Z    a specific release instead of the latest
@@ -29,14 +31,14 @@ die() { printf 'tachline install: %s\n' "$*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --powerline | --force) INSTALL_ARGS="$INSTALL_ARGS $1" ;;
+        --powerline | --pill | --capsule | --force) INSTALL_ARGS="$INSTALL_ARGS $1" ;;
         --bin-dir) [ $# -ge 2 ] || die "--bin-dir needs a directory"; BIN_DIR="$2"; shift ;;
         --bin-dir=*) BIN_DIR="${1#*=}" ;;
         --version) [ $# -ge 2 ] || die "--version needs a version"; VERSION="$2"; shift ;;
         --version=*) VERSION="${1#*=}" ;;
         --no-settings) SETTINGS=0 ;;
         -h | --help)
-            say "usage: install.sh [--powerline] [--force] [--bin-dir DIR] [--version X.Y.Z] [--no-settings]"
+            say "usage: install.sh [--powerline | --pill | --capsule] [--force] [--bin-dir DIR] [--version X.Y.Z] [--no-settings]"
             exit 0 ;;
         *) die "unknown option $1" ;;
     esac

@@ -17,6 +17,12 @@ serde_json = { version = "1.0.154", features = ["preserve_order"] }
 toml = "1.2.0"
 unicode-width = "0.2.3"
 ureq = "3.5.1"
+ratatui = { version = "0.30.2", optional = true }
+
+[features]
+# `tachline explore`, a terminal UI for trying the options. It is left out
+# of the default build so that the status line binary stays small.
+explore = ["dep:ratatui"]
 
 # `cargo binstall tachline` fetches the release archive instead of building.
 [package.metadata.binstall]

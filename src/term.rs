@@ -1,6 +1,8 @@
-//! Test-only terminal emulation: apply a line's SGR escapes against a real
-//! palette and report the color each character is drawn in, so tests can
-//! measure text contrast the way a reader sees it.
+//! Terminal emulation for the tests and for `tachline explore`: apply a
+//! line's SGR escapes and report the colors each character is drawn in,
+//! against a real palette when one is wanted. The tests measure text
+//! contrast with it, the way a reader sees it; the explorer draws its
+//! previews with it.
 
 /// A terminal color theme: default background and foreground, and the 16
 /// ANSI colors, as `0xRRGGBB`.
@@ -35,21 +37,119 @@ pub const PALETTES: &[Palette] = &[
     },
 ];
 
+#[cfg(test)]
 pub struct Cell {
     pub ch: char,
     pub fg: u32,
     pub bg: u32,
 }
 
-#[derive(Clone, Copy)]
-enum Spec {
+/// A color as SGR names it, before any palette gives it a value.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Spec {
     Default,
     Index(u8),
     Rgb(u32),
 }
 
+/// A printed character and the SGR state it is printed in. With `reverse`
+/// set the two colors are shown the other way round.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Styled {
+    pub ch: char,
+    pub fg: Spec,
+    pub bg: Spec,
+    pub reverse: bool,
+}
+
+/// Every printed character of `line` with its SGR state. `strict` panics on
+/// anything but the SGR codes the renderer is known to write, so that a
+/// test never measures a line this emulation misreads. Otherwise such a
+/// sequence is skipped, as a config's glyphs can hold anything.
+pub fn parse(line: &str, strict: bool) -> Vec<Styled> {
+    let (mut fg, mut bg, mut reverse) = (Spec::Default, Spec::Default, false);
+    let mut out = Vec::new();
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\x1b' {
+            if !ch.is_control() {
+                out.push(Styled {
+                    ch,
+                    fg,
+                    bg,
+                    reverse,
+                });
+            }
+            continue;
+        }
+        if chars.peek() != Some(&'[') {
+            assert!(!strict, "only CSI sequences expected");
+            continue;
+        }
+        chars.next();
+        let mut params = String::new();
+        let mut sgr = false;
+        for c in chars.by_ref() {
+            if c == 'm' {
+                sgr = true;
+                break;
+            }
+            if !(c.is_ascii_digit() || c == ';') {
+                assert!(!strict, "only SGR expected: {c:?}");
+                break;
+            }
+            params.push(c);
+        }
+        if !sgr {
+            continue;
+        }
+        let p: Vec<u32> = params.split(';').map(|x| x.parse().unwrap_or(0)).collect();
+        let at = |i: usize| p.get(i).copied().unwrap_or(0);
+        let mut i = 0;
+        while i < p.len() {
+            match p[i] {
+                0 => (fg, bg, reverse) = (Spec::Default, Spec::Default, false),
+                7 => reverse = true,
+                27 => reverse = false,
+                n @ 30..=37 => fg = Spec::Index((n - 30) as u8),
+                n @ 90..=97 => fg = Spec::Index((n - 90 + 8) as u8),
+                n @ 40..=47 => bg = Spec::Index((n - 40) as u8),
+                n @ 100..=107 => bg = Spec::Index((n - 100 + 8) as u8),
+                39 => fg = Spec::Default,
+                49 => bg = Spec::Default,
+                n @ (38 | 48) => {
+                    let (s, used) = match at(i + 1) {
+                        5 => (Spec::Index(at(i + 2) as u8), 3),
+                        2 => (
+                            Spec::Rgb(
+                                (at(i + 2) & 0xff) << 16
+                                    | (at(i + 3) & 0xff) << 8
+                                    | at(i + 4) & 0xff,
+                            ),
+                            5,
+                        ),
+                        other => {
+                            assert!(!strict, "bad extended color {other:?}");
+                            break;
+                        }
+                    };
+                    if n == 38 {
+                        fg = s
+                    } else {
+                        bg = s
+                    }
+                    i += used - 1;
+                }
+                n => assert!(!strict, "unexpected SGR {n}"),
+            }
+            i += 1;
+        }
+    }
+    out
+}
+
 impl Palette {
-    fn resolve(&self, s: Spec, default: u32) -> u32 {
+    pub fn resolve(&self, s: Spec, default: u32) -> u32 {
         match s {
             Spec::Default => default,
             Spec::Rgb(c) => c,
@@ -67,63 +167,21 @@ impl Palette {
     }
 
     /// Every printed character with the colors it is drawn in.
+    #[cfg(test)]
     pub fn cells(&self, line: &str) -> Vec<Cell> {
-        let (mut fg, mut bg, mut reverse) = (Spec::Default, Spec::Default, false);
-        let mut out = Vec::new();
-        let mut chars = line.chars().peekable();
-        while let Some(ch) = chars.next() {
-            if ch != '\x1b' {
-                let (f, b) = (self.resolve(fg, self.fg), self.resolve(bg, self.bg));
-                let (f, b) = if reverse { (b, f) } else { (f, b) };
-                out.push(Cell { ch, fg: f, bg: b });
-                continue;
-            }
-            assert_eq!(chars.next(), Some('['), "only CSI sequences expected");
-            let mut params = String::new();
-            for c in chars.by_ref() {
-                if c == 'm' {
-                    break;
-                }
-                assert!(c.is_ascii_digit() || c == ';', "only SGR expected: {c:?}");
-                params.push(c);
-            }
-            let p: Vec<u32> = params.split(';').map(|x| x.parse().unwrap_or(0)).collect();
-            let mut i = 0;
-            while i < p.len() {
-                let extended = |i: usize| match p.get(i + 1) {
-                    Some(5) => (Spec::Index(p[i + 2] as u8), 3),
-                    Some(2) => (Spec::Rgb((p[i + 2] << 16) | (p[i + 3] << 8) | p[i + 4]), 5),
-                    other => panic!("bad extended color {other:?}"),
-                };
-                match p[i] {
-                    0 => (fg, bg, reverse) = (Spec::Default, Spec::Default, false),
-                    7 => reverse = true,
-                    27 => reverse = false,
-                    n @ 30..=37 => fg = Spec::Index((n - 30) as u8),
-                    n @ 90..=97 => fg = Spec::Index((n - 90 + 8) as u8),
-                    n @ 40..=47 => bg = Spec::Index((n - 40) as u8),
-                    n @ 100..=107 => bg = Spec::Index((n - 100 + 8) as u8),
-                    39 => fg = Spec::Default,
-                    49 => bg = Spec::Default,
-                    38 | 48 => {
-                        let (s, used) = extended(i);
-                        if p[i] == 38 {
-                            fg = s
-                        } else {
-                            bg = s
-                        }
-                        i += used - 1;
-                    }
-                    n => panic!("unexpected SGR {n}"),
-                }
-                i += 1;
-            }
-        }
-        out
+        parse(line, true)
+            .into_iter()
+            .map(|s| {
+                let (f, b) = (self.resolve(s.fg, self.fg), self.resolve(s.bg, self.bg));
+                let (fg, bg) = if s.reverse { (b, f) } else { (f, b) };
+                Cell { ch: s.ch, fg, bg }
+            })
+            .collect()
     }
 }
 
 /// WCAG 2 contrast ratio between two colors.
+#[cfg(test)]
 pub fn contrast(a: u32, b: u32) -> f64 {
     let lum = |c: u32| {
         let ch = |v: u32| {
@@ -143,6 +201,7 @@ pub fn contrast(a: u32, b: u32) -> f64 {
 /// The powerline separators, caps and Nerd Font extras (U+E0B0 to
 /// U+E0D7): shapes, held to the graphics bar rather than the text one. The
 /// branch glyph (U+E0A0) is an icon read like text and stays text.
+#[cfg(test)]
 pub fn is_separator(ch: char) -> bool {
     ('\u{e0b0}'..='\u{e0d7}').contains(&ch)
 }

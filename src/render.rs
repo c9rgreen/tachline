@@ -2,7 +2,9 @@
 //!
 //! The plain style has no colors and no escape sequences: everything
 //! renders in the terminal's default style, fields divided by the
-//! separator. The powerline style draws each field as a colored segment.
+//! separator. The powerline style draws each field as a colored segment,
+//! the pill style as a rounded pill of its own, and the capsule style as
+//! pills joined into one capsule per side.
 //! Both carry warnings as text markers (● dirty tree, ! warning,
 //! !! critical, ~ stale), so a mark never depends on color alone.
 
@@ -35,6 +37,8 @@ struct Ctx<'a> {
 pub enum Style {
     Plain,
     Powerline,
+    Pill,
+    Capsule,
 }
 
 /// What a module produces: the text, and how it can shrink.
@@ -85,6 +89,11 @@ struct Field {
 }
 
 pub fn render(input: &Value, cfg: &Config, st: &Status, style: Style) -> String {
+    render_at(input, cfg, st, style, columns(cfg))
+}
+
+/// `render` for a terminal `columns` wide, whatever `$COLUMNS` says.
+pub fn render_at(input: &Value, cfg: &Config, st: &Status, style: Style, columns: usize) -> String {
     let c = Ctx {
         input,
         cfg,
@@ -93,7 +102,7 @@ pub fn render(input: &Value, cfg: &Config, st: &Status, style: Style) -> String 
     };
     let left = fields(&c, &cfg.left);
     let right = fields(&c, &cfg.right);
-    let avail = columns(cfg).saturating_sub(cfg.reserve).max(1);
+    let avail = columns.saturating_sub(cfg.reserve).max(1);
     compose(left, right, &Painter::new(cfg, style), avail)
 }
 
@@ -401,6 +410,8 @@ fn usage_error(c: &Ctx) -> Option<String> {
 enum Painter<'a> {
     Plain(&'a str),
     Powerline(Box<Powerline>),
+    Pill(Box<Powerline>),
+    Capsule(Box<Powerline>),
 }
 
 impl<'a> Painter<'a> {
@@ -408,6 +419,8 @@ impl<'a> Painter<'a> {
         match style {
             Style::Plain => Painter::Plain(&cfg.separator),
             Style::Powerline => Painter::Powerline(Box::new(Powerline::new(cfg))),
+            Style::Pill => Painter::Pill(Box::new(Powerline::new(cfg))),
+            Style::Capsule => Painter::Capsule(Box::new(Powerline::new(cfg))),
         }
     }
 
@@ -419,21 +432,27 @@ impl<'a> Painter<'a> {
                 .collect::<Vec<_>>()
                 .join(sep),
             Painter::Powerline(pl) => {
-                let segs: Vec<Segment> = fields
-                    .iter()
-                    .map(|f| Segment {
-                        text: &f.text,
-                        module: &f.module,
-                    })
-                    .collect();
+                let segs = segments(fields);
                 if right {
                     pl.right(&segs)
                 } else {
                     pl.left(&segs)
                 }
             }
+            Painter::Pill(pl) => pl.pills(&segments(fields)),
+            Painter::Capsule(pl) => pl.capsule(&segments(fields), right),
         }
     }
+}
+
+fn segments(fields: &[Field]) -> Vec<Segment<'_>> {
+    fields
+        .iter()
+        .map(|f| Segment {
+            text: &f.text,
+            module: &f.module,
+        })
+        .collect()
 }
 
 /// Fit both sides into `avail` columns, left flush left and right flush
@@ -686,14 +705,15 @@ mod tests {
         assert_eq!(powerline::visible_width(&s), 200, "{s:?}");
         let plain = strip(&s);
         assert!(
-            plain
-                .starts_with(" Opus 5.5 \u{e0b0} app/src \u{e0b0} $0.43 \u{e0b1} ctx 42% \u{e0b0}"),
+            plain.starts_with(
+                "\u{e0b0} Opus 5.5 \u{e0b0} app/src \u{e0b0} $0.43 \u{e0b1} ctx 42% \u{e0b0}"
+            ),
             "{plain}"
         );
         assert!(
             plain.ends_with(
                 "\u{e0b2} 5h 3% 2h50m \u{e0b2} 7d 52% 5h50m \u{e0b2} Fable 85%! \
-                 \u{e0b2} today $28.10 \u{e0b3} week $669 \u{e0b3} extra $12.50/$150 "
+                 \u{e0b2} today $28.10 \u{e0b3} week $669 \u{e0b3} extra $12.50/$150 \u{e0b2}"
             ),
             "{plain}"
         );
@@ -701,7 +721,7 @@ mod tests {
         assert!(s.contains("\x1b[40m\x1b[39m Fable 85%! "), "{s:?}");
     }
 
-    /// Every character the powerline style can draw, in every palette in
+    /// Every character a colored style can draw, in every palette in
     /// `term::PALETTES`: on each side, every field next to itself (so thin
     /// dividers are drawn) and next to every field that can follow it in
     /// the default layout, and whole lines. Fields the layout doesn't list
@@ -719,10 +739,24 @@ mod tests {
     /// against the terminal background.
     #[test]
     fn powerline_contrast() {
+        contrast(Style::Powerline);
+    }
+
+    #[test]
+    fn pill_contrast() {
+        contrast(Style::Pill);
+    }
+
+    #[test]
+    fn capsule_contrast() {
+        contrast(Style::Capsule);
+    }
+
+    fn contrast(style: Style) {
         use crate::term::{self, PALETTES};
         const ALWAYS: &[&str] = &["model", "directory", "weekly_scoped"];
         let cfg = config::defaults();
-        let p = Painter::new(&cfg, Style::Powerline);
+        let p = Painter::new(&cfg, style);
         let field = |module: &str| Field {
             text: format!("{BRANCH_GLYPH} {module} 85%! ● $1.2k"),
             priority: 50,
@@ -757,16 +791,13 @@ mod tests {
         }
         let now = util::now();
         let mut st = status(now);
-        lines.push((
-            "full line".into(),
-            styled(&input(), &st, 220, Style::Powerline),
-        ));
+        lines.push(("full line".into(), styled(&input(), &st, 220, style)));
         st.limits.limits[0].percent = 97.0;
         st.limits.fetched_at = Some(now - 3600);
         st.limits.error = Some("rate limited".into());
         lines.push((
             "critical, stale, usage error".into(),
-            styled(&input(), &st, 240, Style::Powerline),
+            styled(&input(), &st, 240, style),
         ));
 
         const TEXT: f64 = 4.5;
@@ -814,7 +845,7 @@ mod tests {
                 }
             }
         }
-        assert!(separators_seen > 0, "no separators were drawn");
+        assert!(separators_seen > 0, "{style:?}: no separators were drawn");
         failures.truncate(40);
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
@@ -830,9 +861,66 @@ mod tests {
     }
 
     #[test]
+    fn pill_full_line() {
+        let now = util::now();
+        let s = styled(&input(), &status(now), 200, Style::Pill);
+        assert_eq!(powerline::visible_width(&s), 200, "{s:?}");
+        let plain = strip(&s);
+        assert!(
+            plain.starts_with(
+                "\u{e0b6} Opus 5.5 \u{e0b4} \u{e0b6} app/src \u{e0b4} \u{e0b6} $0.43 \u{e0b4}"
+            ),
+            "{plain}"
+        );
+        assert!(
+            plain.ends_with("\u{e0b6} week $669 \u{e0b4} \u{e0b6} extra $12.50/$150 \u{e0b4}"),
+            "{plain}"
+        );
+    }
+
+    #[test]
+    fn capsule_full_line() {
+        let now = util::now();
+        let s = styled(&input(), &status(now), 200, Style::Capsule);
+        assert_eq!(powerline::visible_width(&s), 200, "{s:?}");
+        let plain = strip(&s);
+        assert!(
+            plain.starts_with(
+                "\u{e0b6} Opus 5.5 \u{e0b4} app/src \u{e0b4} $0.43   ctx 42% \u{e0b4}"
+            ),
+            "{plain}"
+        );
+        assert!(
+            plain.ends_with(
+                "\u{e0b6} 5h 3% 2h50m \u{e0b6} 7d 52% 5h50m \u{e0b6} Fable 85%! \
+                 \u{e0b6} today $28.10   week $669   extra $12.50/$150 \u{e0b4}"
+            ),
+            "{plain}"
+        );
+        let s = styled(&input(), &Status::default(), 9, Style::Capsule);
+        assert_eq!(strip(&s), "\u{e0b6} Opus… \u{e0b4}");
+        for cols in [60, 80, 100, 120] {
+            let s = styled(&input(), &status(now), cols, Style::Capsule);
+            assert!(powerline::visible_width(&s) <= cols, "{cols}: {s:?}");
+        }
+    }
+
+    #[test]
+    fn pill_sheds_and_clips_on_visible_width() {
+        let now = util::now();
+        for cols in [60, 80, 100, 120] {
+            let s = styled(&input(), &status(now), cols, Style::Pill);
+            assert!(powerline::visible_width(&s) <= cols, "{cols}: {s:?}");
+            assert!(strip(&s).contains("5h 3%"), "{cols}: {s:?}");
+        }
+        let s = styled(&input(), &Status::default(), 9, Style::Pill);
+        assert_eq!(strip(&s), "\u{e0b6} Opus… \u{e0b4}");
+    }
+
+    #[test]
     fn powerline_tiny_terminal_clips_inside_segment() {
-        let s = styled(&input(), &Status::default(), 8, Style::Powerline);
-        assert_eq!(strip(&s), " Opus… \u{e0b0}");
+        let s = styled(&input(), &Status::default(), 9, Style::Powerline);
+        assert_eq!(strip(&s), "\u{e0b0} Opus… \u{e0b0}");
     }
 
     fn git(branch: &str, priority: i32) -> Field {
@@ -871,7 +959,7 @@ mod tests {
             ]
         };
         let right = || vec![plain("5h 3% 2h50m", "session", 95)];
-        for style in [Style::Plain, Style::Powerline] {
+        for style in [Style::Plain, Style::Powerline, Style::Pill, Style::Capsule] {
             let p = Painter::new(&cfg, style);
             // Wide: everything whole.
             let s = strip(&compose(left(), right(), &p, 120));

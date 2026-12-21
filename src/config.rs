@@ -53,6 +53,7 @@ pub struct Config {
     pub git: Git,
     pub fetch: Fetch,
     pub powerline: PowerlineCfg,
+    pub pill: PillCfg,
     pub colors: HashMap<String, ColorPair>,
     pub pricing: BTreeMap<String, Price>,
 }
@@ -77,6 +78,15 @@ pub struct PowerlineCfg {
     pub gap: bool,
     pub notch: String,
     pub right_notch: String,
+}
+
+/// Glyphs for `--pill` and `--capsule`.
+#[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct PillCfg {
+    pub left_cap: String,
+    pub right_cap: String,
+    pub spacing: String,
 }
 
 /// One `[colors]` entry. A missing side comes from `colors.default`.
@@ -132,6 +142,14 @@ pub fn load() -> (Config, Option<String>) {
 /// top-level tables merge one level deep, so `[pricing]` with one model
 /// keeps every other model's price.
 pub fn merge(user: &str) -> Result<Config, String> {
+    toml::Value::Table(merged_table(user)?)
+        .try_into()
+        .map_err(|e| format!("{e}"))
+}
+
+/// The table `merge` builds its config from: the defaults with `user` laid
+/// over them.
+pub fn merged_table(user: &str) -> Result<toml::Table, String> {
     let mut base: toml::Table = DEFAULT_TOML.parse().map_err(|e| format!("{e}"))?;
     let over: toml::Table = user.parse().map_err(|e| format!("{e}"))?;
     for (key, value) in over {
@@ -142,9 +160,7 @@ pub fn merge(user: &str) -> Result<Config, String> {
             }
         }
     }
-    toml::Value::Table(base)
-        .try_into()
-        .map_err(|e| format!("{e}"))
+    Ok(base)
 }
 
 /// Problems with an otherwise valid config that would silently do nothing.

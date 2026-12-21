@@ -2,6 +2,11 @@
 //! colored segment, and arrow glyphs join the segments. The left side
 //! points right and the right side points left. Two neighbors with the same
 //! background get the thin glyph instead of the solid one.
+//!
+//! The pill style uses the same colors, but draws every field as its own
+//! rounded pill, with a column of the terminal's background between pills.
+//! The capsule style joins the pills: each side is one capsule with rounded
+//! ends, and its segments meet at rounded joints.
 
 use std::collections::HashMap;
 
@@ -138,6 +143,21 @@ fn cell(out: &mut String, fg: Paint, bg: Paint, s: &str) {
     }
 }
 
+/// A cap or a notch: `glyph` in `fill` on the terminal's background. The
+/// inverse arrows are not drawn as glyphs. A font's powerline glyphs run a
+/// little past the cell so that they never leave a seam, and on an inverse
+/// arrow, which is as tall as the cell all the way across, that shows as a
+/// ledge above the segment's fill. So the cell is filled with `fill`, which
+/// the terminal paints as exactly one cell, and the plain arrow is drawn on
+/// it in the background color, where what runs over cannot be seen.
+fn notched(out: &mut String, fill: Paint, glyph: &str) {
+    match glyph {
+        "\u{e0d7}" => cell(out, Paint::Background, fill, "\u{e0b0}"),
+        "\u{e0d6}" => cell(out, Paint::Background, fill, "\u{e0b2}"),
+        _ => cell(out, fill, Paint::Background, glyph),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Pair {
     bg: Paint,
@@ -161,6 +181,9 @@ pub struct Powerline {
     gap: bool,
     notch: String,
     right_notch: String,
+    pill_left: String,
+    pill_right: String,
+    pill_spacing: String,
     colors: HashMap<String, Pair>,
     fallback: Pair,
 }
@@ -194,6 +217,9 @@ impl Powerline {
             gap: p.gap,
             notch: p.notch.clone(),
             right_notch: p.right_notch.clone(),
+            pill_left: cfg.pill.left_cap.clone(),
+            pill_right: cfg.pill.right_cap.clone(),
+            pill_spacing: cfg.pill.spacing.clone(),
             colors,
             fallback,
         }
@@ -221,7 +247,7 @@ impl Powerline {
         if let Some(first) = pairs.first()
             && !self.left_cap.is_empty()
         {
-            cell(&mut out, first.bg, Paint::Background, &self.left_cap);
+            notched(&mut out, first.bg, &self.left_cap);
         }
         for (i, (s, &p)) in segs.iter().zip(&pairs).enumerate() {
             Self::body(&mut out, p, s.text);
@@ -231,7 +257,7 @@ impl Powerline {
                     // p's point on the background, then next notched to
                     // fit: the inverse arrow, in next's color.
                     cell(&mut out, p.bg, Paint::Background, &self.separator);
-                    cell(&mut out, next.bg, Paint::Background, &self.notch);
+                    notched(&mut out, next.bg, &self.notch);
                 }
                 Some(next) => cell(&mut out, p.bg, next.bg, &self.separator),
                 None => cell(&mut out, p.bg, Paint::Background, &self.separator),
@@ -256,7 +282,7 @@ impl Powerline {
                 Some(q) if self.gap => {
                     // q notched to fit (the inverse arrow, in q's color),
                     // then p's point on the background.
-                    cell(&mut out, q.bg, Paint::Background, &self.right_notch);
+                    notched(&mut out, q.bg, &self.right_notch);
                     cell(&mut out, p.bg, Paint::Background, &self.right_separator);
                 }
                 Some(q) => cell(&mut out, p.bg, q.bg, &self.right_separator),
@@ -266,10 +292,70 @@ impl Powerline {
         }
         if let Some(last) = prev {
             if !self.right_cap.is_empty() {
-                cell(&mut out, last.bg, Paint::Background, &self.right_cap);
+                notched(&mut out, last.bg, &self.right_cap);
             }
             out.push_str(RESET);
         }
+        out
+    }
+}
+
+impl Powerline {
+    /// Pill style: every segment a pill of its own, capped at both ends in
+    /// its fill color on the terminal's background, and pills separated by
+    /// `spacing`. Both sides draw the same way.
+    pub fn pills(&self, segs: &[Segment]) -> String {
+        let mut out = String::new();
+        for (i, s) in segs.iter().enumerate() {
+            let p = self.pair(s);
+            if i > 0 {
+                out.push_str(&self.pill_spacing);
+            }
+            if !self.pill_left.is_empty() {
+                cell(&mut out, p.bg, Paint::Background, &self.pill_left);
+            }
+            Self::body(&mut out, p, s.text);
+            if !self.pill_right.is_empty() {
+                cell(&mut out, p.bg, Paint::Background, &self.pill_right);
+            }
+            // Back to the terminal's own colors for the spacing.
+            out.push_str(RESET);
+        }
+        out
+    }
+
+    /// Capsule style: the pills of one side joined into a single capsule,
+    /// rounded at both outer ends. On the left the joints bulge right, the
+    /// earlier segment's color on the later one's; on the right they bulge
+    /// left, the later segment's color on the earlier one's. Two neighbors
+    /// with the same background have no divider: a blank cell of their fill
+    /// takes the joint's place, so the spacing stays even.
+    pub fn capsule(&self, segs: &[Segment], right: bool) -> String {
+        let pairs: Vec<Pair> = segs.iter().map(|s| self.pair(s)).collect();
+        let mut out = String::new();
+        let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else {
+            return out;
+        };
+        if !self.pill_left.is_empty() {
+            cell(&mut out, first.bg, Paint::Background, &self.pill_left);
+        }
+        for (i, (s, &p)) in segs.iter().zip(&pairs).enumerate() {
+            if i > 0 {
+                let q = pairs[i - 1];
+                if q.bg == p.bg {
+                    cell(&mut out, p.fg, p.bg, " ");
+                } else if right {
+                    cell(&mut out, p.bg, q.bg, &self.pill_left);
+                } else {
+                    cell(&mut out, q.bg, p.bg, &self.pill_right);
+                }
+            }
+            Self::body(&mut out, p, s.text);
+        }
+        if !self.pill_right.is_empty() {
+            cell(&mut out, last.bg, Paint::Background, &self.pill_right);
+        }
+        out.push_str(RESET);
         out
     }
 }
@@ -384,7 +470,8 @@ mod tests {
     }
 
     /// One neutral fill, with `model` and `session` in blue so that
-    /// segments of two colors meet, and the notched gap on.
+    /// segments of two colors meet, the notched gap on, and square ends so
+    /// that every notch is a gap's.
     fn mixed() -> config::Config {
         let pair = |bg: &str| config::ColorPair {
             bg: Some(bg.into()),
@@ -392,6 +479,8 @@ mod tests {
         };
         let mut cfg = config::defaults();
         cfg.powerline.gap = true;
+        cfg.powerline.left_cap.clear();
+        cfg.powerline.right_cap.clear();
         cfg.colors.clear();
         cfg.colors.insert("default".into(), pair("foreground"));
         cfg.colors.insert("model".into(), pair("blue"));
@@ -403,9 +492,30 @@ mod tests {
     fn defaults_leave_no_gaps() {
         let pl = Powerline::new(&config::defaults());
         let segs: Vec<Segment> = config::MODULES.iter().map(|m| seg("x", m)).collect();
+        // The only notches are the two outer caps: arrows in the
+        // background color, which takes reverse video.
         for s in [pl.left(&segs), pl.right(&segs)] {
+            let notches = ["\u{e0b0}", "\u{e0b2}"]
+                .map(|g| s.matches(&format!("{BG_DEFAULT}{g}{REVERSE_OFF}")).count());
+            assert_eq!(notches.iter().sum::<usize>(), 1, "{s:?}");
             assert_eq!(s.matches(['\u{e0d6}', '\u{e0d7}']).count(), 0, "{s:?}");
         }
+    }
+
+    #[test]
+    fn outer_edges_are_notched() {
+        let pl = Powerline::new(&config::defaults());
+        let orange = Paint::Color(Color::Index(9));
+        let magenta = Paint::Color(Color::Index(5));
+        let mut want = String::new();
+        cell(&mut want, Paint::Background, orange, "\u{e0b0}");
+        let s = pl.left(&[seg("a", "model"), seg("b", "directory")]);
+        assert!(s.starts_with(&want), "{s:?}");
+        let mut want = String::new();
+        cell(&mut want, Paint::Background, magenta, "\u{e0b2}");
+        want.push_str(RESET);
+        let s = pl.right(&[seg("5h", "session"), seg("$1", "today")]);
+        assert!(s.ends_with(&want), "{s:?}");
     }
 
     #[test]
@@ -428,8 +538,7 @@ mod tests {
         let s = pl.left(&[seg("a", "model"), seg("$1", "cost"), seg("ctx", "context")]);
         // model to cost: a notched gap, an arrow and a notch. cost to
         // context: thin.
-        assert_eq!(s.matches('\u{e0b0}').count(), 2, "{s:?}");
-        assert_eq!(s.matches('\u{e0d7}').count(), 1, "{s:?}");
+        assert_eq!(s.matches('\u{e0b0}').count(), 3, "{s:?}");
         assert_eq!(s.matches('\u{e0b1}').count(), 1, "{s:?}");
         assert_eq!(visible_width(&s), 3 + 2 + 4 + 1 + 5 + 1);
         assert!(s.ends_with(RESET));
@@ -444,8 +553,7 @@ mod tests {
             seg("7d", "weekly"),
             seg("$1", "today"),
         ]);
-        assert_eq!(r.matches('\u{e0b2}').count(), 2, "{r:?}");
-        assert_eq!(r.matches('\u{e0d6}').count(), 1, "{r:?}");
+        assert_eq!(r.matches('\u{e0b2}').count(), 3, "{r:?}");
         assert_eq!(r.matches('\u{e0b3}').count(), 1, "{r:?}");
         // magenta next to blue looks alike on many themes, but still solid.
         let mut cfg = mixed();
@@ -461,19 +569,76 @@ mod tests {
     }
 
     #[test]
+    fn pills_stand_apart() {
+        let pl = Powerline::new(&mixed());
+        let s = pl.pills(&[seg("a", "model"), seg("b", "model"), seg("$1", "cost")]);
+        assert_eq!(s.matches('\u{e0b6}').count(), 3, "{s:?}");
+        assert_eq!(s.matches('\u{e0b4}').count(), 3, "{s:?}");
+        // Same-colored neighbors are still two pills: no dividers.
+        assert_eq!(s.matches(['\u{e0b1}', '\u{e0b0}']).count(), 0, "{s:?}");
+        assert_eq!(visible_width(&s), 3 * (2 + 3) + 1 + 2);
+        // Caps are the fill color on the terminal background, and the
+        // spacing between pills is the terminal's own background.
+        let blue = Paint::Color(Color::Index(4));
+        let mut want = String::new();
+        cell(&mut want, blue, Paint::Background, "\u{e0b4}");
+        want.push_str(RESET);
+        want.push(' ');
+        cell(&mut want, blue, Paint::Background, "\u{e0b6}");
+        assert!(s.contains(&want), "{s:?}");
+        assert!(s.ends_with(RESET));
+        assert_eq!(pl.pills(&[]), "");
+    }
+
+    #[test]
+    fn capsules_join_with_rounded_joints() {
+        let pl = Powerline::new(&mixed());
+        let blue = Paint::Color(Color::Index(4));
+        let segs = [seg("a", "model"), seg("$1", "cost"), seg("ctx", "context")];
+        // Left: one cap at each end, a joint bulging right from blue into
+        // the neutral fill, and between the two neutrals a blank cell of
+        // their fill, with no divider.
+        let s = pl.capsule(&segs, false);
+        let mut want = String::new();
+        cell(&mut want, blue, Paint::Background, "\u{e0b6}");
+        assert!(s.starts_with(&want), "{s:?}");
+        let mut joint = String::new();
+        cell(&mut joint, blue, Paint::Foreground, "\u{e0b4}");
+        assert!(s.contains(&joint), "{s:?}");
+        assert_eq!(s.matches('\u{e0b4}').count(), 2, "{s:?}");
+        assert_eq!(s.matches('\u{e0b6}').count(), 1, "{s:?}");
+        assert_eq!(s.matches(['\u{e0b5}', '\u{e0b7}']).count(), 0, "{s:?}");
+        let mut blank = String::new();
+        for text in [" $1 ", " ", " ctx "] {
+            cell(&mut blank, Paint::Background, Paint::Foreground, text);
+        }
+        assert!(s.contains(&blank), "{s:?}");
+        assert_eq!(visible_width(&s), 1 + 3 + 1 + 4 + 1 + 5 + 1);
+        assert!(s.ends_with(RESET));
+        // Right: the joint bulges left, the neutral fill on blue.
+        let s = pl.capsule(&segs, true);
+        let mut joint = String::new();
+        cell(&mut joint, Paint::Foreground, blue, "\u{e0b6}");
+        assert!(s.contains(&joint), "{s:?}");
+        assert_eq!(s.matches('\u{e0b6}').count(), 2, "{s:?}");
+        assert_eq!(s.matches(['\u{e0b5}', '\u{e0b7}']).count(), 0, "{s:?}");
+        assert_eq!(pl.capsule(&[], false), "");
+    }
+
+    #[test]
     fn gap_notches_the_next_segment() {
         let blue = Paint::Color(Color::Index(4));
         let mut want = String::new();
         // Left: blue's point on the background, then the foreground fill
-        // notched to fit: the inverse arrow in its color.
+        // notched to fit: the arrow in the background color on the fill.
         cell(&mut want, blue, Paint::Background, "\u{e0b0}");
-        cell(&mut want, Paint::Foreground, Paint::Background, "\u{e0d7}");
+        cell(&mut want, Paint::Background, Paint::Foreground, "\u{e0b0}");
         let mut cfg = mixed();
         let s = Powerline::new(&cfg).left(&[seg("a", "model"), seg("b", "directory")]);
         assert!(s.contains(&want), "{s:?}");
         // Right, mirrored.
         let mut want = String::new();
-        cell(&mut want, blue, Paint::Background, "\u{e0d6}");
+        cell(&mut want, Paint::Background, blue, "\u{e0b2}");
         cell(&mut want, Paint::Foreground, Paint::Background, "\u{e0b2}");
         let s = Powerline::new(&cfg).right(&[seg("5h", "session"), seg("7d", "weekly")]);
         assert!(s.contains(&want), "{s:?}");

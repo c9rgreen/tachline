@@ -6,6 +6,8 @@
 //! detached copy of this binary refreshes in the background.
 
 mod config;
+#[cfg(feature = "explore")]
+mod explore;
 mod git;
 mod install;
 mod limits;
@@ -16,7 +18,7 @@ mod render;
 mod report;
 mod scan;
 mod status;
-#[cfg(test)]
+#[cfg(any(test, feature = "explore"))]
 mod term;
 mod util;
 
@@ -28,14 +30,20 @@ tachline — a status line for Claude Code
 USAGE
   tachline                 render from session JSON on stdin
       --powerline          draw fields as colored powerline segments
+      --pill               draw fields as colored rounded pills
+      --capsule            the same pills, joined into one per side
   tachline usage           print every cached usage number in full
       --refresh            fetch limits and rescan transcripts first
       --raw                print the last raw usage-endpoint response
       --json               print the cache as JSON
   tachline refresh         fetch limits and rescan transcripts now
   tachline config          check your config and print the defaults
+  tachline explore         try every option in a terminal UI, with live
+                           previews (needs a build with `--features explore`)
   tachline install         set Claude Code's statusLine to this binary
       --powerline          use the powerline style
+      --pill               use the pill style
+      --capsule            use the capsule style
       --force              replace a statusLine that isn't tachline's
       --dry-run            show the change without writing it
   tachline uninstall       remove tachline's statusLine
@@ -62,9 +70,18 @@ fn main() {
             render_main(render::Style::Powerline);
             0
         }
+        Some("--pill") if args.len() == 1 => {
+            render_main(render::Style::Pill);
+            0
+        }
+        Some("--capsule") if args.len() == 1 => {
+            render_main(render::Style::Capsule);
+            0
+        }
         Some("usage") => usage_main(&args[1..]),
         Some("refresh") => refresh_main(&args[1..]),
         Some("config") => config_main(),
+        Some("explore") => explore_main(),
         Some("install") => install::install_main(&args[1..]),
         Some("uninstall") => install::uninstall_main(&args[1..]),
         Some("-h" | "--help" | "help") => {
@@ -182,6 +199,26 @@ fn refresh_main(args: &[String]) -> i32 {
             1
         }
     }
+}
+
+#[cfg(feature = "explore")]
+fn explore_main() -> i32 {
+    match explore::run() {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("explore: {e}");
+            1
+        }
+    }
+}
+
+#[cfg(not(feature = "explore"))]
+fn explore_main() -> i32 {
+    eprintln!(
+        "tachline: this build has no explorer. Build one with\n  \
+         cargo install --git https://github.com/c9rgreen/tachline --features explore"
+    );
+    2
 }
 
 fn config_main() -> i32 {
